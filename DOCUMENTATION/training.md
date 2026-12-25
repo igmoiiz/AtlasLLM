@@ -149,6 +149,23 @@ starting a fresh run; pass `--resume` explicitly or omit it to train from
 scratch. The resolved path is recorded in `reproducibility.json` as
 `resume_from`.
 
+**Data order on resume.** The train loader draws from
+`data_pipeline.dataloader.EpochSampler`, whose order is a pure function of
+`(seed, epoch)`. Each step consumes one batch, so the trainer recovers the
+position from the step alone (`epoch, offset = divmod(step, batches_per_epoch)`)
+and a resumed run sees exactly the batches an uninterrupted one would. The best
+validation loss is read back from the checkpoint, so a worse first validation
+after a resume no longer overwrites `best.pt`.
+
+> **Known defect in AtlasBase-v1/v2 (fixed 2026-12-25).** Before this fix every
+> resume restarted the shuffled epoch at batch 0. AtlasBase-v2 resumed five
+> times; its longest uninterrupted segment was ~37.5k of the 90.8k batches in
+> an epoch, so it saw roughly 41% of the 186M-token corpus (the head of the
+> permutation up to six times). v1 (one resume) saw roughly 90%. The v1 -> v2
+> comparison is therefore confounded by data coverage, not only scale. Dropout
+> RNG state is still not checkpointed, so resumed runs match an uninterrupted
+> run exactly only with dropout 0.
+
 ## Validation
 
 - Run every N steps (configurable)

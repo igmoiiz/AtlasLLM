@@ -65,7 +65,10 @@ def pack_split(
     token_total = 0
     documents = 0
     truncated = False
-    with open(bin_path, "wb") as out:
+    # Written under a temporary name: the pipeline treats an existing .bin as a
+    # finished cache, so an interrupted pack must never leave one behind.
+    tmp_path = bin_path.with_suffix(bin_path.suffix + ".tmp")
+    with open(tmp_path, "wb") as out:
         for record in split_docs:
             ids = _encode_document(tokenizer, record["text"])
             if max_tokens is not None:
@@ -82,6 +85,7 @@ def pack_split(
                 documents += 1
             if max_tokens is not None and token_total >= max_tokens:
                 break
+    tmp_path.replace(bin_path)
     return {
         "tokens": token_total,
         "documents": documents,
@@ -130,7 +134,8 @@ def interleave_bins(
 
     written = {plan["name"]: 0 for plan in plans}
     total_written = 0
-    with open(out_path, "wb") as out:
+    tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
+    with open(tmp_path, "wb") as out:
         while True:
             moved = 0
             for plan in plans:
@@ -153,6 +158,7 @@ def interleave_bins(
                 moved += take
             if moved == 0:
                 break
+    tmp_path.replace(out_path)
     return {"tokens": total_written, "per_source": written}
 
 

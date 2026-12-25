@@ -15,9 +15,10 @@ unnecessarily download data that will never be used").
 
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 
 
 def enabled_sources(config: dict) -> list[dict]:
@@ -49,16 +50,14 @@ def _row_text(row: dict) -> str | None:
     return None
 
 
-def stream_hf_rows(
-    identifier: str,
-    hf_split: str,
-    max_documents: int | None,
-    config_name: str | None = None,
-) -> Iterator[str]:
-    """Yield raw text rows from a HuggingFace dataset split.
+def open_hf_stream(identifier: str, hf_split: str, config_name: str | None = None):
+    """Open a HuggingFace dataset split as a lazy, resumable row stream.
 
     Lazy streaming keeps peak memory flat regardless of dataset size
     (DATA_PIPELINE.md: tokenize/acquire without loading the corpus into RAM).
+    The returned ``IterableDataset`` exposes ``state_dict``/``load_state_dict``,
+    which is what lets an interrupted acquisition resume at the next shard
+    position instead of re-downloading everything before it.
 
     ``config_name`` selects a dataset configuration; ``wikimedia/wikipedia``
     needs one (``20231101.en``) because the default config does not exist.
@@ -70,15 +69,8 @@ def stream_hf_rows(
     from datasets import load_dataset
 
     if config_name:
-        stream = load_dataset(identifier, config_name, split=hf_split, streaming=True)
-    else:
-        stream = load_dataset(identifier, split=hf_split, streaming=True)
-    for n, row in enumerate(stream, start=1):
-        if max_documents is not None and n > max_documents:
-            break
-        text = _row_text(row)
-        if text is not None:
-            yield text
+        return load_dataset(identifier, config_name, split=hf_split, streaming=True)
+    return load_dataset(identifier, split=hf_split, streaming=True)
 
 
 def _cache_is_enough(
@@ -114,6 +106,30 @@ def _cache_is_enough(
     return True
 
 
+def _read_progress(progress_path: Path, records_path: Path, source_path: Path, identity: dict) -> dict | None:
+    """Resume point of an interrupted acquisition, or ``None`` to start fresh."""
+    if source_path.is_file() or not (progress_path.is_file() and records_path.is_file()):
+        return None
+    progress = json.loads(progress_path.read_text(encoding="utf-8"))
+    if any(progress.get(key) != value for key, value in identity.items()):
+        return None  # progress belongs to a different dataset
+    if records_path.stat().st_size < progress["bytes"]:
+        raise ValueError(
+            f"{records_path} is shorter ({records_path.stat().st_size} bytes) than its "
+            f"checkpoint ({progress['bytes']} bytes); delete {progress_path} to restart"
+        )
+    return progress
+
+
+def _write_progress(out, progress_path: Path, progress: dict) -> None:
+    """Make the records written so far durable, then record how far they go."""
+    out.flush()
+    os.fsync(out.fileno())
+    tmp = progress_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(progress), encoding="utf-8")
+    tmp.replace(progress_path)
+
+
 def acquire(
     identifier: str,
     hf_split: str,
@@ -122,7 +138,8 @@ def acquire(
     max_documents: int | None = None,
     max_chars: int | None = None,
     config_name: str | None = None,
-    rows: Iterator[str] | None = None,
+    rows: Iterable | None = None,
+    progress_every: int = 5000,
 ) -> dict:
     """Stream a dataset split into the immutable raw cache.
 
@@ -138,7 +155,17 @@ def acquire(
             or stops short.
         config_name: HuggingFace dataset configuration (``wikimedia/wikipedia``
             requires one).
-        rows: optional pre-built iterator (tests inject synthetic rows here).
+        rows: optional pre-built row source (tests inject synthetic rows
+            here): text strings or row dicts. A source with
+            ``state_dict``/``load_state_dict`` resumes from its saved position;
+            any other source is replayed and the already-saved rows skipped.
+        progress_every: documents between durable progress checkpoints.
+
+    Resumability: every ``progress_every`` documents the records file is
+    fsynced and ``progress.json`` records the document count, byte length and
+    stream position. A rerun after an interruption truncates the records file
+    to that length and continues, so a power cut costs at most
+    ``progress_every`` documents instead of the whole download.
 
     Returns:
         Summary dict: ``status`` (acquired|cached), ``documents``, ``source``.
@@ -146,37 +173,63 @@ def acquire(
     raw_dir = Path(raw_dir)
     records_path = raw_dir / "records.jsonl"
     source_path = raw_dir / "source.json"
+    progress_path = raw_dir / "progress.json"
 
     if records_path.is_file() and source_path.is_file():
         prior = json.loads(source_path.read_text(encoding="utf-8"))
         if _cache_is_enough(prior, identifier, hf_split, config_name, max_documents, max_chars):
             return {"status": "cached", "documents": prior["documents"], "source": prior}
 
-    # Caps are enforced here, not in the generator, so ``stopped_by`` can say
-    # which one bound the cache. A cap inside the generator would make an
-    # exhausted stream and a capped stream indistinguishable.
-    row_iter = (
-        rows if rows is not None
-        else stream_hf_rows(identifier, hf_split, None, config_name)
-    )
+    stream = rows if rows is not None else open_hf_stream(identifier, hf_split, config_name)
+    identity = {"identifier": identifier, "hf_split": hf_split, "config_name": config_name}
+    progress = _read_progress(progress_path, records_path, source_path, identity)
 
     raw_dir.mkdir(parents=True, exist_ok=True)
-    count = 0
-    chars = 0
+    if progress is None:
+        # A fresh read rewrites records.jsonl; an old source.json left beside a
+        # half-written file would make the next run trust it as complete.
+        source_path.unlink(missing_ok=True)
+    count = chars = written_bytes = 0
+    skip = 0
+    if progress is not None:
+        count, chars, written_bytes = progress["documents"], progress["chars"], progress["bytes"]
+        if progress.get("state") is not None and hasattr(stream, "load_state_dict"):
+            stream.load_state_dict(progress["state"])
+        else:
+            skip = count  # stateless stream: replay and discard what is on disk
+        print(f"  [acquire] {source_name}: resuming after {count:,} documents")
+
+    # Caps are enforced here, not in the stream, so ``stopped_by`` can say
+    # which one bound the cache. A cap inside the stream would make an
+    # exhausted stream and a capped stream indistinguishable.
     stopped_by = "end"
-    with open(records_path, "w", encoding="utf-8", newline="\n") as out:
-        n = 0
-        for text in row_iter:
-            n += 1
-            if max_documents is not None and n > max_documents:
+    with open(records_path, "r+b" if progress is not None else "wb") as out:
+        # Drop anything past the last checkpoint: a cut can leave a half line.
+        out.truncate(written_bytes)
+        out.seek(written_bytes)
+        for row in stream:
+            text = row if isinstance(row, str) else _row_text(row)
+            if text is None:
+                continue
+            if skip:
+                skip -= 1
+                continue
+            if max_documents is not None and count >= max_documents:
                 stopped_by = "documents"
                 break
             if max_chars is not None and chars >= max_chars:
                 stopped_by = "chars"
                 break
-            out.write(json.dumps({"text": text}, ensure_ascii=False) + "\n")
+            line = (json.dumps({"text": text}, ensure_ascii=False) + "\n").encode("utf-8")
+            out.write(line)
+            written_bytes += len(line)
             count += 1
             chars += len(text)
+            if count % progress_every == 0:
+                _write_progress(out, progress_path, {
+                    **identity, "documents": count, "chars": chars, "bytes": written_bytes,
+                    "state": stream.state_dict() if hasattr(stream, "state_dict") else None,
+                })
 
     if count == 0:
         raise ValueError(f"Source {identifier} ({hf_split}) produced no usable rows")
@@ -196,6 +249,8 @@ def acquire(
         "raw_file": str(records_path),
     }
     source_path.write_text(json.dumps(info, indent=2), encoding="utf-8")
+    # source.json is the completion marker; the progress file is now stale.
+    progress_path.unlink(missing_ok=True)
 
     return {"status": "acquired", "documents": count, "source": info}
 

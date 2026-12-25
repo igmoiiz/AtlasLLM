@@ -211,16 +211,20 @@ def _corpus_path(config: dict) -> Path:
     corpus = interim_root / "corpus.txt"
     if not corpus.is_file():
         corpus.parent.mkdir(parents=True, exist_ok=True)
-        with open(corpus, "w", encoding="utf-8") as out:
+        # Existence marks the corpus as built, so build it under a temp name.
+        tmp = corpus.with_suffix(".txt.tmp")
+        with open(tmp, "w", encoding="utf-8") as out:
             for source in sources.enabled_sources(config):
                 for doc in documents.iter_split_docs(interim_root / source["name"], "train"):
                     out.write(doc["text"] + "\n")
+        tmp.replace(corpus)
     return corpus
 
 
 def stage_tokenizer(config: dict, ctx: dict, force: bool) -> None:
     tokenizer_path = _paths(config)["tokenizer"]
-    if (tokenizer_path / "tokenizer.json").is_file() and not force:
+    # stats.json is written last, so it marks a tokenizer save that finished.
+    if (tokenizer_path / "stats.json").is_file() and not force:
         print(f"  [tokenizer] cached -> {tokenizer_path}")
         ctx["tokenizer_stats"] = _read_json(tokenizer_path / "stats.json")
         return

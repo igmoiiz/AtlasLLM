@@ -593,3 +593,108 @@ def test_cli_runs_full_pipeline_offline(tmp_path: Path) -> None:
     processed = Path(config["data"]["train_path"]).parent
     assert (processed / "manifest.json").is_file()
     assert (processed / "meta.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# resumable acquisition
+# ---------------------------------------------------------------------------
+
+RESUME_ROWS = [f"Resumable row number {i} is plain English text." for i in range(23)]
+
+
+def _cut_after(rows, n):
+    """Yield ``n`` rows then fail like a power cut mid-download."""
+    for i, row in enumerate(rows):
+        if i == n:
+            raise KeyboardInterrupt
+        yield row
+
+
+def _acquire(raw_dir, rows, **kwargs):
+    return sources.acquire(identifier="test/ds", hf_split="train", raw_dir=raw_dir,
+                           source_name="resumable", rows=rows, progress_every=5, **kwargs)
+
+
+def test_acquire_resumes_after_interruption(tmp_path: Path) -> None:
+    straight = tmp_path / "straight"
+    _acquire(straight, iter(RESUME_ROWS))
+
+    cut = tmp_path / "cut"
+    with pytest.raises(KeyboardInterrupt):
+        _acquire(cut, _cut_after(RESUME_ROWS, 13))
+    # Simulate the half line a power cut leaves past the last checkpoint.
+    with open(cut / "records.jsonl", "ab") as f:
+        f.write(b'{"text": "half writ')
+    assert not (cut / "source.json").exists()
+    assert json.loads((cut / "progress.json").read_text(encoding="utf-8"))["documents"] == 10
+
+    result = _acquire(cut, iter(RESUME_ROWS))
+    assert result["status"] == "acquired"
+    assert result["documents"] == len(RESUME_ROWS)
+    assert (cut / "records.jsonl").read_bytes() == (straight / "records.jsonl").read_bytes()
+    assert not (cut / "progress.json").exists()
+
+
+def test_acquire_resume_keeps_caps(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    with pytest.raises(KeyboardInterrupt):
+        _acquire(raw_dir, _cut_after(RESUME_ROWS, 7), max_documents=12)
+    result = _acquire(raw_dir, iter(RESUME_ROWS), max_documents=12)
+    assert result["documents"] == 12
+    assert result["source"]["stopped_by"] == "documents"
+
+
+def test_acquire_restarts_when_progress_is_for_another_dataset(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    with pytest.raises(KeyboardInterrupt):
+        _acquire(raw_dir, _cut_after(RESUME_ROWS, 7))
+    result = sources.acquire(identifier="test/other", hf_split="train", raw_dir=raw_dir,
+                             source_name="resumable", rows=iter(["Only row of the other set."]))
+    assert result["documents"] == 1
+
+
+def test_acquire_resumes_hf_stream_from_its_state(tmp_path: Path) -> None:
+    datasets = pytest.importorskip("datasets")
+    # Shared across shard generators: datasets splits list gen_kwargs per shard.
+    counter = {"rows": 0, "cut_at": None}
+
+    def gen(shards):
+        for shard in shards:
+            for i in range(6):
+                if counter["rows"] == counter["cut_at"]:
+                    raise KeyboardInterrupt  # power cut inside the stream itself
+                counter["rows"] += 1
+                yield {"text": f"Shard {shard} row {i} is plain English text."}
+
+    def stream(cut_at=None):
+        counter.update(rows=0, cut_at=cut_at)
+        return datasets.IterableDataset.from_generator(gen, gen_kwargs={"shards": ["a", "b", "c", "d"]})
+
+    straight = tmp_path / "straight"
+    _acquire(straight, stream())
+
+    cut = tmp_path / "cut"
+    with pytest.raises(KeyboardInterrupt):
+        _acquire(cut, stream(cut_at=13))
+    progress = json.loads((cut / "progress.json").read_text(encoding="utf-8"))
+    assert progress["state"] is not None
+
+    _acquire(cut, stream())
+    assert (cut / "records.jsonl").read_bytes() == (straight / "records.jsonl").read_bytes()
+    # The saved state skips whole shards: shard "a" (6 rows) is never re-read.
+    assert counter["rows"] < 24
+
+
+def test_interrupted_pack_leaves_no_cached_bin(tmp_path: Path, tokenizer: AtlasTokenizer) -> None:
+    # stage_tokenize reuses any existing per-source .bin; a half-written one
+    # from a power cut used to be silently trusted as complete.
+    def docs_then_cut():
+        yield {"text": "the quick brown fox jumps over the lazy dog"}
+        raise KeyboardInterrupt
+
+    bin_path = tmp_path / "train_src.bin"
+    with pytest.raises(KeyboardInterrupt):
+        packing.pack_split(tokenizer, docs_then_cut(), bin_path)
+    assert not bin_path.exists()
+    packing.pack_split(tokenizer, iter([{"text": "hello world"}]), bin_path)
+    assert packing.count_tokens(bin_path) > 0

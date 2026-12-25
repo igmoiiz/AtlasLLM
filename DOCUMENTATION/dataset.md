@@ -168,6 +168,17 @@ actually used are downloaded. Processing normalizes, filters, deduplicates, and
 splits each source; tokenization then writes one bounded `.bin` per source per
 split and composes the split the trainer reads by interleaving them.
 
+**Interrupted builds resume.** Acquisition fsyncs `records.jsonl` every 5,000
+documents and writes `data/raw/<source>/progress.json` (document count, byte
+length, and the HuggingFace stream `state_dict`). A rerun truncates the records
+to the last checkpoint, restores the stream position (whole shards already read
+are skipped, not re-downloaded) and continues; `source.json` is written only on
+completion and is the cache marker. Later stages write their cache files
+(`.bin`, `corpus.txt`) under a `.tmp` name and rename on success, and the
+tokenizer counts as cached only once its `stats.json` exists, so a power cut can
+never leave a half-written file that the next run trusts. Processing re-runs a
+source from its raw cache if its `processing_stats.json` is missing.
+
 ### Weighted mixture
 
 A config that sets `pipeline.dataset.train_tokens` builds a mixture instead of
@@ -242,7 +253,9 @@ from torch.utils.data import DataLoader
 from data_pipeline.dataset import TextDataset
 
 ds = TextDataset("data/processed/train.bin", context_length=256)
-loader = DataLoader(ds, batch_size=8, shuffle=True)
+from data_pipeline.dataloader import EpochSampler
+
+loader = DataLoader(ds, batch_size=8, sampler=EpochSampler(len(ds), seed=42))
 
 batch = next(iter(loader))
 batch["input_ids"]  # [B, T] torch.long

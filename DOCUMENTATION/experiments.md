@@ -34,6 +34,42 @@ configs/
     └── activation.yaml     # Varying activation function
 ```
 
+## Architecture A/B ladder (configured, not yet run)
+
+Five configs in `configs/experiments/` test the four architecture switches
+(see [architecture.md](architecture.md#architecture-switches-ab-experiments)).
+Each step adds exactly one change to the step before it, so each comparison is
+a one-change A/B; the ladder form is needed because tied embeddings only work
+with scaled init.
+
+| Config | Change vs previous step | Params (measured) |
+|--------|-------------------------|-------------------|
+| `ab0_baseline` | none: AtlasBase-v2 architecture | 47,993,856 |
+| `ab1_init_decay` | `init: scaled` + `weight_decay_scope: matrices` | 47,993,856 |
+| `ab2_tied` | `tie_embeddings: true` | 39,801,856 |
+| `ab3_rope` | `positional: rope` | 39,670,784 |
+| `ab4_swiglu` | `ffn: swiglu`, `d_ff: 2048 -> 1365` | 39,665,664 |
+
+Held fixed: the AtlasBase corpus and 16k tokenizer, seed 42 (same data order
+via `EpochSampler`), batch 8 x 256, LR 2e-4 with 1k warmup and cosine to zero
+over 20k steps (41M tokens), validation every 1k steps on 200 batches.
+
+**Budget estimate (not measured for the variants):** at the measured 225 ms
+per step for the 48M model, each run is about 75 minutes plus validation, so
+the ladder is roughly 6.5 hours of GPU time.
+
+```bash
+python -m training.train --config configs/experiments/ab0_baseline.yaml
+# after an interruption, continue the same run:
+python -m training.train --config configs/experiments/ab0_baseline.yaml --resume auto
+```
+
+**Reading the result:** compare `val_loss` at equal steps in each run's
+`metrics.jsonl`. A step is kept if it lowers val loss at 20k beyond run-to-run
+noise; if a step loses, later steps are re-based on the best earlier config.
+At 41M tokens these runs rank changes, they do not predict final quality.
+Record every result here, including losses.
+
 ## Experiment Categories
 
 Changing a single dimension while keeping everything else constant.
@@ -87,26 +123,23 @@ Changing a single dimension while keeping everything else constant.
 
 ### Positional Encoding
 
-Changing `model/positional_encoding.py` behind a config switch is future work;
-today only learned positional embeddings exist.
+Selected by `model.positional` (`learned` | `rope`); see the A/B ladder above.
 
 | Config | Type |
 |--------|------|
 | pos_learned | Learned embeddings (current) |
-| pos_sinusoidal | Sinusoidal (fixed) - planned |
-| pos_rope | Rotary Position Embeddings - planned |
+| pos_rope | Rotary Position Embeddings (`positional: rope`) |
 
 **Hypothesis:** RoPE generalizes better to longer sequences than learned embeddings.
 
 ### Activation
 
-Changing `model/feed_forward.py` behind a config switch is future work; today
-only GELU exists.
+Selected by `model.ffn` (`gelu` | `swiglu`); see the A/B ladder above.
 
 | Config | Activation |
 |--------|-----------|
 | act_gelu | GELU (current) |
-| act_swiglu | SwiGLU - planned |
+| act_swiglu | SwiGLU (`ffn: swiglu`) |
 
 **Hypothesis:** SwiGLU improves performance with similar parameter count.
 
@@ -193,6 +226,13 @@ the full FineWeb-Edu mixture), not further capacity. Seeded eval metrics
 understate real-world derailment: an unseeded manual chat still produced a hard
 repetition loop at T=0.8 while the seeded scorecard showed rep ~0.01-0.05.
 
+> **Correction (2026-12-25):** a resume bug (fixed, see
+> [training.md](training.md)) restarted the data order at every power cut. v2
+> saw roughly 41% of the corpus (~77M unique tokens, ~1.6 tok/param), v1 roughly
+> 90%, so "the only change vs v1 is scale" does not hold: v2 also saw less, and
+> more repeated, data. The v1/v2 numbers above are measured and stay as
+> recorded; their interpretation is confounded.
+
 Measured with:
 
 ```bash
@@ -214,8 +254,10 @@ Rules:
 ## Implementation checklist
 
 - [ ] Create `configs/experiments/` variants (depth, width, context, heads)
-- [ ] Add positional-encoding config switch (sinusoidal/RoPE)
-- [ ] Add activation config switch (SwiGLU)
+- [x] Add positional-encoding config switch (`positional: rope`; sinusoidal not planned)
+- [x] Add activation config switch (`ffn: swiglu`)
+- [x] Architecture A/B ladder configs (`configs/experiments/ab*.yaml`)
+- [ ] Run the A/B ladder and record results
 - [x] Implement `scripts/evaluation.py` (perplexity + memorization + generation) - done, see Comparing Results
 
 ## Related documentation

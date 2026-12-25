@@ -110,7 +110,11 @@ def _read_progress(progress_path: Path, records_path: Path, source_path: Path, i
     """Resume point of an interrupted acquisition, or ``None`` to start fresh."""
     if source_path.is_file() or not (progress_path.is_file() and records_path.is_file()):
         return None
-    progress = json.loads(progress_path.read_text(encoding="utf-8"))
+    try:
+        progress = json.loads(progress_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        print(f"  [acquire] unreadable {progress_path} ({exc}); restarting the download")
+        return None
     if any(progress.get(key) != value for key, value in identity.items()):
         return None  # progress belongs to a different dataset
     if records_path.stat().st_size < progress["bytes"]:
@@ -126,7 +130,10 @@ def _write_progress(out, progress_path: Path, progress: dict) -> None:
     out.flush()
     os.fsync(out.fileno())
     tmp = progress_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(progress), encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(progress))
+        f.flush()
+        os.fsync(f.fileno())
     tmp.replace(progress_path)
 
 

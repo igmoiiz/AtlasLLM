@@ -56,7 +56,7 @@ data -> tokenizer -> dataset -> model -> training -> evaluation -> inference -> 
 | 12 | Monitoring (device/VRAM introspection, step benchmark) | Done, tested, measured |
 | 13 | Release (v1.0) | Planned |
 
-**Quality gates currently passing:** 236 unit tests in `tests/`, `ruff check .` clean, end-to-end training verified with checkpoint save and resume. CI runs the same lint and test suite on Python 3.11 and 3.12 (CPU-only Ubuntu; CUDA-only checks are skipped there).
+**Quality gates currently passing:** 237 unit tests in `tests/`, `ruff check .` clean, end-to-end training verified with checkpoint save and resume. CI runs the same lint and test suite on Python 3.11 and 3.12 (CPU-only Ubuntu; CUDA-only checks are skipped there).
 
 For the measured numbers behind the "Done" claims, see [hardware.md](hardware.md) and [training.md](training.md).
 
@@ -99,7 +99,7 @@ AtlasLLM/
 ├── monitoring/         # Device/VRAM introspection, step benchmark
 ├── configs/            # YAML experiment configurations
 ├── scripts/            # CLI utilities
-├── tests/              # Unit tests (236)
+├── tests/              # Unit tests (237)
 ├── DOCUMENTATION/      # This directory
 └── checkpoints/        # Model runs (git-ignored)
 ```

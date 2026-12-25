@@ -46,7 +46,7 @@ data -> tokenizer -> dataset -> model -> training -> evaluation -> inference -> 
 | Test harness | `harness/` | Done, tested, measured | [harness.md](DOCUMENTATION/harness.md) |
 | Monitoring | `monitoring/` | Done, tested, measured | [hardware.md](DOCUMENTATION/hardware.md) |
 
-The `tests/` suite (236 tests) covers the subsystems marked Done. All four
+The `tests/` suite (237 tests) covers the subsystems marked Done. All four
 previously stubbed packages (`evaluation/`, `safety/`, `harness/`,
 `monitoring/`) now have working implementations.
 
@@ -128,7 +128,7 @@ See [inference.md](DOCUMENTATION/inference.md).
 ### 4. Run the tests and linter
 
 ```bash
-python -m pytest                # 236 tests
+python -m pytest                # 237 tests
 python -m ruff check .
 ```
 
@@ -151,7 +151,7 @@ AtlasLLM/
 ├── monitoring/         # Device/VRAM introspection, step benchmark
 ├── configs/            # YAML experiment configurations
 ├── scripts/            # CLI utilities (chat, benchmark, dataset inspection, training analysis)
-├── tests/              # Unit tests (236)
+├── tests/              # Unit tests (237)
 ├── DOCUMENTATION/      # Project documentation (start at index.md)
 ├── data/               # Data: raw/ (immutable), interim/, processed/
 └── checkpoints/        # Model runs (git-ignored)

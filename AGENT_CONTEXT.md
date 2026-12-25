@@ -793,3 +793,33 @@ v3 stays at B=8: ~28h pure compute for 930M tokens before interruptions.
 4. Phase 1: verify wikimedia/wikipedia 20231101.en, implement per-source budget +
    cross-source dedup + weighted interleave, build the 930M-token AtlasBase-v3.
 5. Phase 2: 454,102 steps, WSD, 2e-4, B=8 x 256, save every 1000.
+
+## Session 2026-12-25: resume bugs, resumable pipeline, A/B switches (no GPU runs)
+
+GPU was busy with other work; everything below was verified on CPU only.
+
+### Found
+- Resume replayed the epoch from batch 0 (fresh `shuffle=True` generator,
+  `epoch = 0`). AtlasBase-v2's longest segment was ~37.5k of 90.8k
+  batches/epoch -> ~41% of the corpus seen, head batches up to 6x. v1 ~90%.
+- `best_val` reset on resume, so a worse post-resume val overwrote best.pt.
+- Pipeline caches trusted file existence: an interrupted `.bin`/`corpus.txt`
+  would be reused as complete; acquisition restarted from zero on any cut.
+- Checkpoint/temp files were renamed without fsync.
+
+### Done (commits on main, not pushed)
+- `data_pipeline/dataloader.py` EpochSampler; trainer derives epoch/offset
+  from the step; best_val restored. Test proves interrupted == straight run
+  (dropout 0; dropout RNG is still not checkpointed).
+- Acquisition progress.json + HF `state_dict` resume; atomic + fsynced bins,
+  corpus, progress, checkpoints; tokenizer cached only with stats.json.
+- Model switches `init`, `tie_embeddings`, `positional`, `ffn` and
+  `training.weight_decay_scope`; defaults keep v2 state_dict keys.
+- A/B ladder `configs/experiments/ab0..ab4` (20k steps each, not run).
+
+### Open
+- Run the ladder (~6.5 h estimate, unmeasured for the variants); consider a
+  second-seed ab0 for a noise floor.
+- Verify HF stream-state resume on one real parquet-backed source.
+- data/raw/atlasbase_v3/fineweb_edu is a pre-fix partial with no
+  progress.json; it will be re-downloaded from scratch.

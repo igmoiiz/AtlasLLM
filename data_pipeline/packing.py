@@ -14,6 +14,7 @@ addressable for per-source perplexity.
 """
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
@@ -85,6 +86,10 @@ def pack_split(
                 documents += 1
             if max_tokens is not None and token_total >= max_tokens:
                 break
+        # Rename only data that reached the disk: after a power cut a renamed
+        # but unflushed file can come back short.
+        out.flush()
+        os.fsync(out.fileno())
     tmp_path.replace(bin_path)
     return {
         "tokens": token_total,
@@ -158,6 +163,8 @@ def interleave_bins(
                 moved += take
             if moved == 0:
                 break
+        out.flush()
+        os.fsync(out.fileno())
     tmp_path.replace(out_path)
     return {"tokens": total_written, "per_source": written}
 

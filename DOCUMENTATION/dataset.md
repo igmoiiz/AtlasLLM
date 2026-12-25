@@ -174,10 +174,13 @@ length, and the HuggingFace stream `state_dict`). A rerun truncates the records
 to the last checkpoint, restores the stream position (whole shards already read
 are skipped, not re-downloaded) and continues; `source.json` is written only on
 completion and is the cache marker. Later stages write their cache files
-(`.bin`, `corpus.txt`) under a `.tmp` name and rename on success, and the
-tokenizer counts as cached only once its `stats.json` exists, so a power cut can
-never leave a half-written file that the next run trusts. Processing re-runs a
-source from its raw cache if its `processing_stats.json` is missing.
+(`.bin`, `corpus.txt`) under a `.tmp` name, fsync, and rename on success, and
+the tokenizer counts as cached only once its `stats.json` exists, so an
+interrupted write is not mistaken for a finished one. Only acquisition resumes
+mid-file: processing and tokenization restart the interrupted source from its
+cached input (local work, no download). Stream-state resume is tested on a
+generator-backed `IterableDataset`; it has not yet been exercised against a
+real parquet-backed hub stream.
 
 ### Weighted mixture
 

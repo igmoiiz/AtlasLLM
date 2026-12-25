@@ -31,6 +31,7 @@ Artifacts:
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -217,6 +218,8 @@ def _corpus_path(config: dict) -> Path:
             for source in sources.enabled_sources(config):
                 for doc in documents.iter_split_docs(interim_root / source["name"], "train"):
                     out.write(doc["text"] + "\n")
+            out.flush()
+            os.fsync(out.fileno())
         tmp.replace(corpus)
     return corpus
 

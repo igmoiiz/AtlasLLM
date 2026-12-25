@@ -231,7 +231,9 @@ repetition loop at T=0.8 while the seeded scorecard showed rep ~0.01-0.05.
 > saw roughly 41% of the corpus (~77M unique tokens, ~1.6 tok/param), v1 roughly
 > 90%, so "the only change vs v1 is scale" does not hold: v2 also saw less, and
 > more repeated, data. The v1/v2 numbers above are measured and stay as
-> recorded; their interpretation is confounded.
+> recorded; their interpretation is confounded. The memorization gap is
+> diluted too: `scripts/evaluation.py` reads the first train windows in file
+> order, and most of those were never trained on in v2.
 
 Measured with:
 

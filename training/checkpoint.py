@@ -8,6 +8,7 @@ power cut can still truncate a file that was already renamed into place, so
 actually deserializes (``--resume auto``).
 """
 
+import os
 import pickle
 import zipfile
 from dataclasses import dataclass
@@ -44,17 +45,20 @@ def save_checkpoint(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    torch.save(
-        {
-            "step": step,
-            "config": config,
-            "metrics": metrics,
-            "model_state": model.state_dict(),
-            "optimizer_state": optimizer.state_dict(),
-            "scheduler_state": scheduler.state_dict(),
-        },
-        tmp,
-    )
+    payload = {
+        "step": step,
+        "config": config,
+        "metrics": metrics,
+        "model_state": model.state_dict(),
+        "optimizer_state": optimizer.state_dict(),
+        "scheduler_state": scheduler.state_dict(),
+    }
+    with open(tmp, "wb") as f:
+        torch.save(payload, f)
+        # Without fsync a power cut can leave the renamed file short, which is
+        # how AtlasBase-v2 lost last.pt twice.
+        f.flush()
+        os.fsync(f.fileno())
     tmp.replace(path)
     return path
 

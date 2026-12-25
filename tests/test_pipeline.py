@@ -698,3 +698,12 @@ def test_interrupted_pack_leaves_no_cached_bin(tmp_path: Path, tokenizer: AtlasT
     assert not bin_path.exists()
     packing.pack_split(tokenizer, iter([{"text": "hello world"}]), bin_path)
     assert packing.count_tokens(bin_path) > 0
+
+
+def test_acquire_restarts_on_unreadable_progress(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    with pytest.raises(KeyboardInterrupt):
+        _acquire(raw_dir, _cut_after(RESUME_ROWS, 7))
+    (raw_dir / "progress.json").write_text('{"documents": 5, "by', encoding="utf-8")
+    result = _acquire(raw_dir, iter(RESUME_ROWS))
+    assert result["documents"] == len(RESUME_ROWS)

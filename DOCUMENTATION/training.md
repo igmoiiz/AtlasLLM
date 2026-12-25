@@ -70,6 +70,12 @@ L = -log(P(x_{t+1} | x_1, ..., x_t))
 | betas | (0.9, 0.95) |
 | eps | 1e-8 |
 
+`training.weight_decay_scope` picks which parameters are decayed:
+`all` (default, the AtlasBase-v1/v2 behaviour) or `matrices`, which decays only
+the 2-D weights of linear layers and leaves LayerNorm gains, biases and
+embedding tables undecayed (`training.trainer.adamw_param_groups`). A tied LM
+head shares the embedding parameter, so under `matrices` it is not decayed.
+
 ## Learning Rate Schedule
 
 Two schedules are available via `training.schedule`; both start with the same

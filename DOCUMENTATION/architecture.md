@@ -151,7 +151,24 @@ logits = lm_head(x)            # [B, T, V] - V=16000
 
 The LM head is a linear projection from hidden dimension to vocabulary size.
 
-Optionally, the LM head can share weights with the token embedding (`weight_tying`).
+Optionally, the LM head can share weights with the token embedding
+(`tie_embeddings: true`, see below).
+
+## Architecture switches (A/B experiments)
+
+Four `model:` fields select alternative components. The defaults reproduce the
+AtlasBase-v1/v2 architecture exactly (same state_dict keys), so every older
+config and checkpoint loads unchanged.
+
+| Field | Default | Alternative | What changes |
+|-------|---------|-------------|--------------|
+| `init` | `default` (PyTorch per-layer; embeddings N(0, 1)) | `scaled` | N(0, 0.02) everywhere; `attn.wo` and the FFN down projection N(0, 0.02/sqrt(2L)) so the residual stream's variance does not grow with depth (GPT-2) |
+| `tie_embeddings` | `false` | `true` | LM head reuses the [V, D] token embedding: logits = h E^T. -8.19M params at V=16k, D=512. Requires `init: scaled`: with the N(0, 1) default embedding the measured initial loss on the 48M config is 323.8 instead of ln V = 9.68 |
+| `positional` | `learned` | `rope` | No input position table; Q and K are rotated pairwise by m * theta_i in every layer (`RotaryEmbedding`), so q_m . k_n depends on m - n only. KV-cached keys are stored rotated |
+| `ffn` | `gelu` | `swiglu` | (SiLU(xW1) * xW3)W2. Three matrices, so set `d_ff` to ~2/3 of the GELU value (2048 -> 1365) to keep parameters equal |
+
+The optimizer-side companion is `training.weight_decay_scope` (see
+[training.md](training.md)).
 
 ## Configuration Variants
 
@@ -165,10 +182,10 @@ Optionally, the LM head can share weights with the token embedding (`weight_tyin
 ## Design Decisions
 
 1. **Pre-normalization** - More stable gradients, standard in modern Transformers
-2. **Learned positional embeddings** - Simpler than RoPE for initial implementation
+2. **Learned positional embeddings by default** - Simpler; RoPE is available as `positional: rope`
 3. **No bias** - Reduces parameter count, often slightly better performance
-4. **GELU activation** - Smooth activation, standard in Transformers
-5. **No weight tying (initially)** - Keeps the architecture simple; can be added later
+4. **GELU activation by default** - SwiGLU is available as `ffn: swiglu`
+5. **No weight tying by default** - Available as `tie_embeddings: true` with `init: scaled`
 
 ## Limitations
 

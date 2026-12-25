@@ -157,3 +157,122 @@ def test_config_rejects_nonpositive_dimensions() -> None:
         make_config(d_model=0)
     with pytest.raises(ValueError):
         make_config(n_layers=0)
+
+
+# ---------------------------------------------------------------------------
+# A/B architecture switches (defaults reproduce AtlasBase-v1/v2)
+# ---------------------------------------------------------------------------
+
+AB_VARIANTS = [
+    dict(init="scaled"),
+    dict(init="scaled", tie_embeddings=True),
+    dict(positional="rope"),
+    dict(ffn="swiglu", d_ff=86),
+    dict(init="scaled", tie_embeddings=True, positional="rope", ffn="swiglu", d_ff=86),
+]
+
+
+@pytest.mark.parametrize("overrides", AB_VARIANTS)
+def test_variant_forward_causality_and_gradients(overrides) -> None:
+    torch.manual_seed(0)
+    model = AtlasLLM(make_config(**overrides)).eval()
+    ids = torch.randint(0, V, (B, T))
+    logits = model(ids)
+    assert logits.shape == (B, T, V) and torch.all(torch.isfinite(logits))
+
+    changed = ids.clone()
+    changed[:, T // 2 :] = (changed[:, T // 2 :] + 1) % V
+    assert torch.allclose(model(changed)[:, : T // 2], logits[:, : T // 2], atol=1e-6)
+
+    model.train()
+    lm_cross_entropy(model(ids), ids).backward()
+    for name, param in model.named_parameters():
+        assert param.grad is not None and torch.any(param.grad != 0), name
+
+
+@pytest.mark.parametrize("overrides", AB_VARIANTS)
+def test_variant_kv_cache_matches_full_forward(overrides) -> None:
+    torch.manual_seed(0)
+    model = AtlasLLM(make_config(**overrides)).eval()
+    ids = torch.randint(0, V, (1, T))
+    full = model(ids)
+    pairs = [(None, None)] * model.config.n_layers
+    logits, pairs = model(ids[:, :5], past_key_values=pairs)
+    steps = [logits]
+    for i in range(5, T):
+        logits, pairs = model(ids[:, i : i + 1], past_key_values=pairs)
+        steps.append(logits)
+    assert torch.allclose(torch.cat(steps, dim=1), full, atol=1e-5)
+
+
+def test_default_config_keeps_the_v2_state_dict_keys() -> None:
+    """Old checkpoints must load: defaults add no parameters and no buffers."""
+    keys = set(AtlasLLM(make_config()).state_dict())
+    assert "pos_emb.pos_emb.weight" in keys
+    assert not any("rope" in k or "w3" in k for k in keys)
+
+
+def test_tied_embeddings_share_one_matrix() -> None:
+    model = AtlasLLM(make_config(init="scaled", tie_embeddings=True))
+    assert model.lm_head.weight is model.token_emb.token_emb.weight
+    untied = AtlasLLM(make_config(init="scaled"))
+    saved = V * 64
+    assert sum(p.numel() for p in untied.parameters()) - sum(p.numel() for p in model.parameters()) == saved
+
+
+def test_tied_embeddings_survive_state_dict_roundtrip(tmp_path) -> None:
+    model = AtlasLLM(make_config(init="scaled", tie_embeddings=True))
+    torch.save(model.state_dict(), tmp_path / "m.pt")
+    fresh = AtlasLLM(make_config(init="scaled", tie_embeddings=True))
+    fresh.load_state_dict(torch.load(tmp_path / "m.pt", weights_only=True))
+    assert fresh.lm_head.weight is fresh.token_emb.token_emb.weight
+    assert torch.equal(fresh.lm_head.weight, model.lm_head.weight)
+
+
+def test_tied_embeddings_require_scaled_init() -> None:
+    with pytest.raises(ValueError, match="tie_embeddings requires init: scaled"):
+        make_config(tie_embeddings=True)
+
+
+def test_scaled_init_statistics() -> None:
+    torch.manual_seed(0)
+    cfg = make_config(init="scaled", d_model=128, d_ff=512, n_layers=4, n_heads=4, vocab_size=4096)
+    model = AtlasLLM(cfg)
+    assert abs(model.token_emb.token_emb.weight.std().item() - 0.02) < 0.002
+    assert abs(model.blocks[0].attn.wq.weight.std().item() - 0.02) < 0.002
+    residual = 0.02 / math.sqrt(2 * cfg.n_layers)
+    assert abs(model.blocks[0].attn.wo.weight.std().item() - residual) < 0.001
+    assert abs(model.blocks[0].ffn.fc2.weight.std().item() - residual) < 0.001
+
+
+def test_rope_has_no_positional_parameters_and_is_relative() -> None:
+    from model.positional_encoding import RotaryEmbedding
+
+    model = AtlasLLM(make_config(positional="rope"))
+    assert model.pos_emb is None
+    rope = RotaryEmbedding(head_dim=8, context_length=32)
+    q, k = torch.randn(1, 1, 1, 8), torch.randn(1, 1, 1, 8)
+    # q_m . k_n depends only on m - n: shift both positions by 7.
+    a = (rope(q, offset=3) * rope(k, offset=1)).sum()
+    b = (rope(q, offset=10) * rope(k, offset=8)).sum()
+    assert torch.allclose(a, b, atol=1e-5)
+    assert torch.allclose(rope(q, offset=5).norm(), q.norm(), atol=1e-5)  # pure rotation
+
+
+def test_swiglu_parameter_matched_to_gelu() -> None:
+    gelu = AtlasLLM(make_config(d_model=512, d_ff=2048, n_heads=8))
+    swiglu = AtlasLLM(make_config(d_model=512, d_ff=1365, n_heads=8, ffn="swiglu"))
+    n_gelu = sum(p.numel() for p in gelu.parameters())
+    n_swiglu = sum(p.numel() for p in swiglu.parameters())
+    assert abs(n_gelu - n_swiglu) / n_gelu < 0.001
+
+
+@pytest.mark.parametrize("field,value", [("init", "xavier"), ("positional", "alibi"), ("ffn", "relu")])
+def test_config_rejects_unknown_variant(field, value) -> None:
+    with pytest.raises(ValueError, match=field):
+        make_config(**{field: value})
+
+
+def test_rope_rejects_odd_head_dim() -> None:
+    with pytest.raises(ValueError, match="even"):
+        make_config(d_model=12, n_heads=4, positional="rope")

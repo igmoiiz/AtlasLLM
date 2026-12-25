@@ -157,3 +157,29 @@ def test_resume_keeps_best_val_from_checkpoint(tmp_path):
     assert summary["best_val_loss"] == -1.0
     assert not (tmp_path / "part2" / "best.pt").exists()
     assert summary["best_checkpoint"] is None
+
+
+def test_weight_decay_scope_matrices_skips_norms_biases_and_embeddings():
+    from training.trainer import adamw_param_groups
+
+    model = AtlasLLM(ModelConfig(vocab_size=64, context_length=8, d_model=16, n_layers=1, n_heads=2, d_ff=32, bias=True))
+    decay, no_decay = adamw_param_groups(model, weight_decay=0.1, scope="matrices")
+    decayed = {id(p) for p in decay["params"]}
+    names = {name for name, p in model.named_parameters() if id(p) in decayed}
+    assert names == {"blocks.0.attn.wq.weight", "blocks.0.attn.wk.weight", "blocks.0.attn.wv.weight",
+                     "blocks.0.attn.wo.weight", "blocks.0.ffn.fc1.weight", "blocks.0.ffn.fc2.weight",
+                     "lm_head.weight"}
+    assert no_decay["weight_decay"] == 0.0
+    assert len(decay["params"]) + len(no_decay["params"]) == len(list(model.parameters()))
+
+    (only,) = adamw_param_groups(model, weight_decay=0.1, scope="all")
+    assert len(only["params"]) == len(list(model.parameters()))
+
+
+def test_weight_decay_scope_rejects_unknown():
+    import pytest
+
+    from training.trainer import adamw_param_groups
+
+    with pytest.raises(ValueError, match="weight_decay_scope"):
+        adamw_param_groups(_tiny_model(), weight_decay=0.1, scope="some")

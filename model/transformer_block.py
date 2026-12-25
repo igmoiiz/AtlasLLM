@@ -12,8 +12,9 @@ from torch import nn
 
 from model.attention import MultiHeadCausalAttention
 from model.config import ModelConfig
-from model.feed_forward import FeedForward
+from model.feed_forward import FeedForward, SwiGLU
 from model.normalization import LayerNorm
+from model.positional_encoding import RotaryEmbedding
 
 
 class TransformerBlock(nn.Module):
@@ -25,9 +26,14 @@ class TransformerBlock(nn.Module):
             n_heads=config.n_heads,
             dropout=config.dropout,
             bias=config.bias,
+            rope=(
+                RotaryEmbedding(config.d_model // config.n_heads, config.context_length)
+                if config.positional == "rope" else None
+            ),
         )
         self.ln2 = LayerNorm(config.d_model)
-        self.ffn = FeedForward(
+        ffn_cls = SwiGLU if config.ffn == "swiglu" else FeedForward
+        self.ffn = ffn_cls(
             d_model=config.d_model,
             d_ff=config.d_ff,
             dropout=config.dropout,

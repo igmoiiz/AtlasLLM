@@ -3,6 +3,10 @@
     Q = XWq      K = XWk      V = XWv
     Attention(Q, K, V) = softmax(QK^T / sqrt(d_k) + mask) V
 
+With ``rope`` set, Q and K are rotated by their absolute positions before the
+dot product (see :class:`model.positional_encoding.RotaryEmbedding`); cached
+keys are stored already rotated, so new queries/keys are rotated at offset P.
+
 The causal mask uses ``-inf`` in the upper triangle so position i can only
 attend to positions 0..i. The mask is built explicitly in the forward pass
 (there is no mask-free optimization path); heads run in parallel over the
@@ -14,9 +18,14 @@ import math
 import torch
 from torch import nn
 
+from model.positional_encoding import RotaryEmbedding
+
 
 class MultiHeadCausalAttention(nn.Module):
-    def __init__(self, d_model: int, n_heads: int, dropout: float, bias: bool):
+    def __init__(
+        self, d_model: int, n_heads: int, dropout: float, bias: bool,
+        rope: RotaryEmbedding | None = None,
+    ):
         super().__init__()
         if d_model % n_heads != 0:
             raise ValueError(f"n_heads ({n_heads}) must divide d_model ({d_model})")
@@ -29,6 +38,7 @@ class MultiHeadCausalAttention(nn.Module):
         self.wv = nn.Linear(d_model, d_model, bias=bias)
         self.wo = nn.Linear(d_model, d_model, bias=bias)
 
+        self.rope = rope
         self.attn_dropout = nn.Dropout(dropout)
         self.resid_dropout = nn.Dropout(dropout)
 
@@ -53,6 +63,10 @@ class MultiHeadCausalAttention(nn.Module):
         k = self.wk(x).view(b, t, h, hd).transpose(1, 2)  # [B, H, T, d_k]
         v = self.wv(x).view(b, t, h, hd).transpose(1, 2)  # [B, H, T, d_v]
 
+        p = past_key.size(2) if past_key is not None else 0
+        if self.rope is not None:
+            q, k = self.rope(q, offset=p), self.rope(k, offset=p)
+
         if past_key is not None:
             k = torch.cat((past_key, k), dim=2)  # [B, H, P + T, d_k]
             v = torch.cat((past_value, v), dim=2)
@@ -64,7 +78,6 @@ class MultiHeadCausalAttention(nn.Module):
         # to columns 0..i). Slicing the last t rows keeps exactly the visible
         # columns; with past_key=None (P=0) this reduces to the plain t-by-t
         # causal mask.
-        p = past_key.size(2) if past_key is not None else 0
         full_len = p + t
         mask = torch.triu(
             torch.ones(full_len, full_len, dtype=torch.bool, device=x.device), diagonal=1

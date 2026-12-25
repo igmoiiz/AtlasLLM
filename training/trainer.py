@@ -23,6 +23,31 @@ from training.scheduler import build_lr_scheduler
 
 ADAMW_BETAS = (0.9, 0.95)
 ADAMW_EPS = 1e-8
+WEIGHT_DECAY_SCOPES = ("all", "matrices")
+
+
+def adamw_param_groups(model, weight_decay: float, scope: str = "all") -> list[dict]:
+    """AdamW parameter groups for ``training.weight_decay_scope``.
+
+    ``all`` decays every parameter (the AtlasBase-v1/v2 behaviour). ``matrices``
+    decays only the 2-D weights of linear layers: decay pulls weights toward
+    zero, which is a sensible prior for projection matrices but not for norm
+    gains (pulled toward 0 instead of 1), biases, or embedding rows (rare
+    tokens get few gradient updates and would mostly just shrink).
+    """
+    if scope not in WEIGHT_DECAY_SCOPES:
+        raise ValueError(f"weight_decay_scope must be one of {WEIGHT_DECAY_SCOPES}, got {scope!r}")
+    if scope == "all":
+        return [{"params": list(model.parameters()), "weight_decay": weight_decay}]
+    decay, no_decay = [], []
+    # named_parameters() yields a tied weight once, under the embedding name.
+    for name, param in model.named_parameters():
+        is_embedding = name.endswith(("token_emb.weight", "pos_emb.weight"))
+        (decay if param.dim() >= 2 and not is_embedding else no_decay).append(param)
+    return [
+        {"params": decay, "weight_decay": weight_decay},
+        {"params": no_decay, "weight_decay": 0.0},
+    ]
 
 
 class Trainer:
@@ -56,9 +81,12 @@ class Trainer:
         self.max_steps = int(training["max_steps"])
         self.grad_clip = float(training.get("grad_clip", 1.0))
         self.optimizer = torch.optim.AdamW(
-            model.parameters(),
+            adamw_param_groups(
+                model,
+                weight_decay=float(training.get("weight_decay", 0.1)),
+                scope=str(training.get("weight_decay_scope", "all")),
+            ),
             lr=float(training["learning_rate"]),
-            weight_decay=float(training.get("weight_decay", 0.1)),
             betas=ADAMW_BETAS,
             eps=ADAMW_EPS,
         )

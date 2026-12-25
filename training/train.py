@@ -23,6 +23,7 @@ import numpy as np
 import torch
 import yaml
 
+from data_pipeline.dataloader import EpochSampler
 from data_pipeline.dataset import TextDataset
 from model.atlas_llm import AtlasLLM
 from model.config import ModelConfig
@@ -109,8 +110,7 @@ def main() -> None:
     train_loader = torch.utils.data.DataLoader(
         datasets["train"],
         batch_size=batch_size,
-        shuffle=True,
-        generator=torch.Generator().manual_seed(seed),
+        sampler=EpochSampler(len(datasets["train"]), seed=seed),
     )
     val_loader = torch.utils.data.DataLoader(datasets["val"], batch_size=batch_size, shuffle=False)
 

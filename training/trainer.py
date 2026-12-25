@@ -15,6 +15,7 @@ from pathlib import Path
 
 import torch
 
+from data_pipeline.dataloader import EpochSampler
 from monitoring.system import vram_usage
 from training.checkpoint import load_checkpoint, save_checkpoint
 from training.loss import lm_cross_entropy
@@ -34,8 +35,12 @@ class Trainer:
         train_loader: batches of ``{"input_ids", "targets"}`` ``[B, T]``.
         val_loader: same shape; ``shuffle=False``.
         device: compute device for model and batches.
-        seed: base seed; train DataLoader's ``generator`` is reseeded as
-            ``seed + epoch`` each epoch for reproducible shuffling.
+        seed: base seed (the train sampler carries its own copy).
+
+    The train loader must draw from a
+    :class:`data_pipeline.dataloader.EpochSampler`: its order is a function of
+    ``(seed, epoch)`` only, so a resume at step ``s`` continues at exactly the
+    batch an uninterrupted run would draw next.
         run_dir: directory for ``last.pt``, ``best.pt`` and ``metrics.jsonl``.
     """
 
@@ -100,14 +105,27 @@ class Trainer:
         self.model.train()
         return total / max(count, 1)
 
+    def _batches_per_epoch(self) -> int:
+        n, b = self.train_loader.sampler.n, self.train_loader.batch_size
+        return n // b if self.train_loader.drop_last else -(-n // b)
+
     def train(self, resume_from: str | Path | None = None) -> dict:
         """Run the loop (optionally resumed) and return a summary."""
+        sampler = self.train_loader.sampler
+        if not isinstance(sampler, EpochSampler):
+            raise TypeError(
+                "train_loader must use data_pipeline.dataloader.EpochSampler so a "
+                f"resume can restore the data order; got {type(sampler).__name__}"
+            )
         start_step = 0
         first_loss = None
+        best_val = None
         if resume_from is not None:
             ckpt = load_checkpoint(resume_from, model=self.model, optimizer=self.optimizer, scheduler=self.scheduler)
             start_step = ckpt.step + 1
             first_loss = ckpt.metrics.get("train_loss")
+            # last.pt records the run's best so far; best.pt is that best.
+            best_val = ckpt.metrics.get("best_val_loss", ckpt.metrics.get("val_loss"))
             if start_step >= self.max_steps:
                 print(f"[trainer] checkpoint at step {ckpt.step} is already at max_steps={self.max_steps}; nothing to do")
                 return {
@@ -119,9 +137,11 @@ class Trainer:
                 }
 
         token_count = self.train_loader.batch_size * self.train_loader.dataset.context_length
-        epoch = 0
+        # Each step consumes one batch, so the step count alone locates the
+        # resume point inside the deterministic epoch order.
+        epoch, offset = divmod(start_step, self._batches_per_epoch())
+        sampler.set_position(epoch, offset * self.train_loader.batch_size)
         data_iter = iter(self.train_loader)
-        best_val = None
         last_loss = 0.0
         t_section = time.perf_counter()
         steps_in_section = 0
@@ -131,8 +151,7 @@ class Trainer:
                 batch = next(data_iter)
             except StopIteration:
                 epoch += 1
-                if self.train_loader.generator is not None:
-                    self.train_loader.generator.manual_seed(self.seed + epoch)
+                sampler.set_position(epoch, 0)
                 data_iter = iter(self.train_loader)
                 batch = next(data_iter)
 
@@ -182,7 +201,8 @@ class Trainer:
                     save_checkpoint(
                         self.run_dir / "best.pt",
                         model=self.model, optimizer=self.optimizer, scheduler=self.scheduler,
-                        step=step, config=self.config, metrics={"val_loss": val_loss},
+                        step=step, config=self.config,
+                        metrics={"val_loss": val_loss, "best_val_loss": val_loss, "train_loss": last_loss},
                     )
 
             if self.save_every and step % self.save_every == 0:
@@ -204,5 +224,6 @@ class Trainer:
             "train_loss_last": last_loss,
             "best_val_loss": best_val,
             "last_checkpoint": str(self.run_dir / "last.pt"),
-            "best_checkpoint": str(self.run_dir / "best.pt") if best_val is not None else None,
+            # A resumed run that never beat the inherited best writes no best.pt.
+            "best_checkpoint": str(self.run_dir / "best.pt") if (self.run_dir / "best.pt").is_file() else None,
         }

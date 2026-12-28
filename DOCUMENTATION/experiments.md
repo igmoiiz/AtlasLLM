@@ -243,6 +243,34 @@ python -m scripts.evaluation --checkpoint checkpoints/wikitext103/run_20260905-2
 
 Perplexity = `exp(val_loss)`. This table must only ever contain measured values from real runs (see [AGENTS.md](../AGENTS.md) rule 48).
 
+### Architecture A/B ladder (2026-12-27/28)
+
+Hypothesis: each of four standard changes lowers val loss at equal compute.
+Each rung adds one change to the previous rung. All rungs use the 48M AtlasBase-v2
+shape on AtlasBase-v1 data, ctx 256, batch 8, 20k steps, seed 42, GTX 1070.
+
+| Run | Change | Best val loss | Delta | Median tok/s |
+|-----|--------|---------------|-------|--------------|
+| `ab0_baseline` | - | 5.7517 | - | 10048 |
+| `ab1_init_decay` | scaled residual init, decay on matrices only | 5.4766 | -0.275 | 9613 |
+| `ab2_tied` | + tied input/output embeddings (-8.2M params) | 5.4507 | -0.026 | 9437 |
+| `ab3_rope` | + RoPE | 5.1549 | -0.296 | 9715 |
+| `ab4_swiglu` | + SwiGLU | 5.1697 | +0.015 | 9386 |
+
+Seed-noise check (seed 43, everything else unchanged): `ab1` 5.4908, `ab2` 5.4717.
+Seed-to-seed spread is ~0.015-0.02. Tying helped in both seeds (-0.026, -0.019).
+
+Interpretation: init+decay and RoPE are real gains (~15x the noise). Tying is a
+small but consistent gain and saves 17% of the parameters. SwiGLU is within noise
+at this scale and budget and is ~3% slower. `ab2` (seed 42) had one grad-norm spike
+(179 at step 300, train loss 11.4) and recovered; no other run spiked.
+Chosen architecture: the `ab3_rope` config.
+
+Context probe (`ab3_rope` config, 35 training steps per point, peak reserved VRAM):
+ctx 512 at batch 8 used 4.8 GB at 9623 tok/s, about the same speed as ctx 256;
+ctx 512 at batch 12 used 6.8 GB at 9992 tok/s. ctx 1024 at batch 4 used 6.2 GB at
+7533 tok/s (-22%).
+
 ## Experiment Integrity
 
 Rules:
@@ -259,7 +287,7 @@ Rules:
 - [x] Add positional-encoding config switch (`positional: rope`; sinusoidal not planned)
 - [x] Add activation config switch (`ffn: swiglu`)
 - [x] Architecture A/B ladder configs (`configs/experiments/ab*.yaml`)
-- [ ] Run the A/B ladder and record results
+- [x] Run the A/B ladder and record results
 - [x] Implement `scripts/evaluation.py` (perplexity + memorization + generation) - done, see Comparing Results
 
 ## Related documentation

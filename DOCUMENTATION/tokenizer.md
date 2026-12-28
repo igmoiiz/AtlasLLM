@@ -87,6 +87,13 @@ Training parameters (from the `tokenizer:` section of the YAML config):
 The CLI cross-checks that `model.vocab_size >= tokenizer.vocab_size` and saves
 `stats.json` (chars, tokens, tokens/char, top tokens) next to the model.
 
+When the data pipeline trains the tokenizer, it builds the corpus from the
+train split of every enabled source. `tokenizer.corpus_fraction` (default 1.0)
+keeps a deterministic hash sample of those documents. With no pretokenizer each
+document is one BPE word, so training RAM grows with corpus size: measured about
+30 bytes per character (a 0.84 GB corpus needed ~25 GB). AtlasBase-v3 uses 0.05
+(206M characters, 12.3 GB peak).
+
 ### Lossless design
 
 AtlasLLM's tokenizer uses **no pretokenizer and no normalizer**: BPE merges run

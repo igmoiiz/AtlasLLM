@@ -71,8 +71,10 @@ pipeline:
   processing:
     languages: ["en"]
     # Books and papers are long; the cap only rejects runaway documents.
+    # 400k rejected 578 of 1,588 Gutenberg books (median book ~312k chars) and
+    # left Gutenberg at ~27% of its budget; 5M keeps all but the 2 longest.
     min_chars: 200
-    max_chars: 400000
+    max_chars: 5000000
     min_alpha_ratio: 0.4
     dedup: true
     # Characters per token for English BPE, used to turn token budgets into
@@ -109,15 +111,20 @@ tokenizer:
   # FineWeb-Edu. Same vocabulary size as v2 for a fair comparison.
   vocab_size: 16000
   min_frequency: 2
+  # Train BPE on a 5% hash sample of the train documents (~210 MB). With no
+  # pre-tokenizer each document is one BPE word, so training RAM grows with
+  # corpus size: measured ~30 bytes/char (0.84 GB corpus -> ~25 GB RAM).
+  corpus_fraction: 0.05
 
 training:
   batch_size: 8
   learning_rate: 2.0e-4
   weight_decay: 0.1
   weight_decay_scope: matrices
-  # 930M tokens / (8 x 512) = 227,051 steps. WSD keeps the run resumable and
-  # gives the final 10% a full anneal.
-  max_steps: 227051
+  # One epoch of the built train split: 911,280,172 tokens / (8 x 512)
+  # = 222,480 steps. WSD keeps the run resumable and gives the final 10% a
+  # full anneal.
+  max_steps: 222480
   warmup_steps: 2000
   schedule: wsd
   decay_frac: 0.10

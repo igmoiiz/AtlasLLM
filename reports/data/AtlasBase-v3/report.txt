@@ -1,0 +1,14 @@
+Dataset: AtlasBase-v3 v3
+Documents (kept):   731,032
+  train:  657,981 docs     911,280,172 tokens   1,779,844 sequences
+  val  :   36,265 docs      48,399,896 tokens      94,531 sequences
+  test :   36,786 docs      49,594,008 tokens      96,863 sequences
+Sources: {"fineweb_edu": 564488, "wikipedia": 148412, "gutenberg": 1582, "pes2o": 16550}
+  train tokens per source: {"fineweb_edu": 540746329, "wikipedia": 139500000, "gutenberg": 139500000, "pes2o": 91533843}
+  val tokens per source: {"fineweb_edu": 29342688, "wikipedia": 7750000, "gutenberg": 6140541, "pes2o": 5166667}
+  test tokens per source: {"fineweb_edu": 30792004, "wikipedia": 7750000, "gutenberg": 6099654, "pes2o": 4952350}
+Language labels: {"en": 731050, "unknown": 370}
+Rejection reasons: {"language_unknown": 370, "duplicate": 18, "quality_too_short": 2857, "quality_low_alpha_ratio": 15, "quality_too_long": 2}
+Chars: total=4,504,684,957 min=200 median=2,760 mean=6162.1 max=4,586,670
+Tokenizer: {"corpus_chars": 206096150, "total_tokens": 46971477, "tokens_per_char": 0.2279, "vocab_size": 16000, "top_tokens": [{"token": "\n", "id": 14, "count": 770665}, {"token": ", ", "id": 3513, "count": 205834}, {"token": "a ", "id": 3533, "count": 183356}, {"token": "      ", "id": 3601, "count": 176401}, {"token": "in ", "id": 3545, "count": 176150}, {"token": "ing ", "id": 3538, "count": 171707}, {"token": "ed ", "id": 3531, "count": 168787}, {"token": ".\n", "id": 3553, "count": 167636}, {"token": "s ", "id": 3503, "count": 164191}, {"token": "-", "id": 49, "count": 147439}], "training_seconds": 584.35}
+Config: {"model_vocab_size": 16000, "context_length": 512, "training_seed": 42, "target_train_tokens": 930000000}

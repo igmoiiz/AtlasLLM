@@ -204,23 +204,33 @@ def stage_process(config: dict, ctx: dict, force: bool) -> None:
 
 
 def _corpus_path(config: dict) -> Path:
-    """Tokenizer training corpus: configured corpus_path, else a built file."""
+    """Tokenizer training corpus: configured corpus_path, else a built file.
+
+    The built corpus is the train split of every enabled source, rebuilt on
+    each call so it always matches the current interim documents (it is only
+    called when the tokenizer is about to be trained). ``tokenizer.corpus_fraction``
+    keeps a deterministic hash sample of the documents: BPE training memory
+    grows with corpus size, and a uniform sample keeps each source's share.
+    """
     tokenizer_cfg = config.get("tokenizer", {})
     if tokenizer_cfg.get("corpus_path"):
         return Path(tokenizer_cfg["corpus_path"])
+    fraction = float(tokenizer_cfg.get("corpus_fraction", 1.0))
+    if not 0.0 < fraction <= 1.0:
+        raise ValueError(f"tokenizer.corpus_fraction must be in (0, 1], got {fraction}")
+    seed = _pipeline_cfg(config).get("processing", {}).get("sample", {}).get("seed", 42)
     interim_root = _paths(config)[_INTERIM]
     corpus = interim_root / "corpus.txt"
-    if not corpus.is_file():
-        corpus.parent.mkdir(parents=True, exist_ok=True)
-        # Existence marks the corpus as built, so build it under a temp name.
-        tmp = corpus.with_suffix(".txt.tmp")
-        with open(tmp, "w", encoding="utf-8") as out:
-            for source in sources.enabled_sources(config):
-                for doc in documents.iter_split_docs(interim_root / source["name"], "train"):
+    corpus.parent.mkdir(parents=True, exist_ok=True)
+    tmp = corpus.with_suffix(".txt.tmp")
+    with open(tmp, "w", encoding="utf-8") as out:
+        for source in sources.enabled_sources(config):
+            for doc in documents.iter_split_docs(interim_root / source["name"], "train"):
+                if documents.sample_keep(doc["document_id"], seed, fraction, salt="tokenizer_corpus"):
                     out.write(doc["text"] + "\n")
-            out.flush()
-            os.fsync(out.fileno())
-        tmp.replace(corpus)
+        out.flush()
+        os.fsync(out.fileno())
+    tmp.replace(corpus)
     return corpus
 
 

@@ -557,6 +557,31 @@ def test_pipeline_resumes_from_cache(tmp_path: Path) -> None:
     assert ctx_b["bin_paths"]["train"].stat().st_size == ctx_a["bin_paths"]["train"].stat().st_size
 
 
+def test_tokenizer_corpus_fraction_samples_train_docs(tmp_path: Path) -> None:
+    config = _pipeline_config(tmp_path)
+    config["pipeline"]["registry"][0]["max_documents"] = 400
+    _acquire_synth(config, tmp_path, n=400)
+    ctx = {"sources": [], "source_stats": [], "tokenizer_stats": {}, "bin_paths": {}}
+    ctx["sources"].extend(sources.enabled_sources(config))
+    pipeline.stage_process(config, ctx, force=False)
+    interim = pipeline._paths(config)["interim"] / "synth"
+    train_texts = [d["text"] for d in docs.iter_split_docs(interim, "train")]
+
+    full = pipeline._corpus_path(config).read_text(encoding="utf-8").splitlines()
+    assert full == train_texts
+
+    config["tokenizer"]["corpus_fraction"] = 0.5
+    half = pipeline._corpus_path(config).read_text(encoding="utf-8").splitlines()
+    # Rebuilt on each call: the new fraction applies even though a corpus existed.
+    assert 0.35 * len(train_texts) < len(half) < 0.65 * len(train_texts)
+    assert set(half) <= set(train_texts)
+    assert pipeline._corpus_path(config).read_text(encoding="utf-8").splitlines() == half
+
+    config["tokenizer"]["corpus_fraction"] = 0.0
+    with pytest.raises(ValueError, match="corpus_fraction"):
+        pipeline._corpus_path(config)
+
+
 def test_standalone_finalize_rebuilds_manifest(tmp_path: Path) -> None:
     """Fresh ctx of --stage finalize must recover token counts + provenance."""
     config = _pipeline_config(tmp_path)

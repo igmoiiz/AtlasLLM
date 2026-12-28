@@ -1,0 +1,33 @@
+{
+  "rejection_reasons": {
+    "language_unknown": 370,
+    "duplicate": 18,
+    "quality_too_short": 2857,
+    "quality_low_alpha_ratio": 15,
+    "quality_too_long": 2
+  },
+  "per_source": {
+    "fineweb_edu": 564488,
+    "wikipedia": 148412,
+    "gutenberg": 1582,
+    "pes2o": 16550
+  },
+  "per_language": {
+    "en": 731050,
+    "unknown": 370
+  },
+  "split_counts": {
+    "train": 657981,
+    "val": 36265,
+    "test": 36786
+  },
+  "char_stats": {
+    "total": 4504684957,
+    "min": 200,
+    "max": 4586670,
+    "mean": 6162.09,
+    "median": 2760,
+    "median_note": "median from largest source"
+  },
+  "total_documents": 731032
+}

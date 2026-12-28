@@ -192,11 +192,15 @@ def load_document_ids(interim_dir: Path) -> set[str]:
 # should produce the same selection where deterministic processing is
 # possible").
 
-def sample_keep(doc_id: str, seed: int, fraction: float) -> bool:
-    """Deterministic sampling via content hash; accepts ``fraction`` ∈ [0, 1]."""
+def sample_keep(doc_id: str, seed: int, fraction: float, salt: str = "sample") -> bool:
+    """Deterministic sampling via content hash; accepts ``fraction`` ∈ [0, 1].
+
+    A distinct ``salt`` gives a sample independent of other samples drawn
+    with the same seed (a second draw with the same salt would be biased).
+    """
     if fraction >= 1.0:
         return True
-    h = stable_int_hash(f"sample:{seed}", doc_id)
+    h = stable_int_hash(f"{salt}:{seed}", doc_id)
     return (h % 100_000) < round(fraction * 100_000)
 
 

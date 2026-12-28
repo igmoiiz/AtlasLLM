@@ -125,10 +125,10 @@ training:
   learning_rate: 6.0e-4
   weight_decay: 0.1
   weight_decay_scope: matrices
-  # One epoch of the built train split: 911,280,172 tokens / (8 x 512)
-  # = 222,480 steps. WSD keeps the run resumable and gives the final 10% a
+  # One epoch of the built train split (documents end with <eos>):
+  # 911,803,122 tokens -> 1,780,865 windows of 512 / batch 8 = 222,608 steps. WSD keeps the run resumable and gives the final 10% a
   # full anneal.
-  max_steps: 222480
+  max_steps: 222608
   warmup_steps: 2000
   schedule: wsd
   decay_frac: 0.10

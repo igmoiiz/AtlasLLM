@@ -228,8 +228,8 @@ data/processed/<name>/meta.json            per-source and mixed token counts
 The v3 corpus targets 930M training tokens over FineWeb-Edu 60%, Wikipedia 15%,
 Gutenberg 15% and peS2o 10%; see [configs/atlasbase_v3.yaml](../configs/atlasbase_v3.yaml)
 and [AGENT_CONTEXT.md](../AGENT_CONTEXT.md). The built split (2026-12-28) has
-911.3M train tokens: FineWeb-Edu 540.7M, Wikipedia 139.5M, Gutenberg 139.5M,
-peS2o 91.5M. It falls 2% short because the v3 tokenizer packs ~4.4 characters
+911.8M train tokens (with the `<eos>` separators): FineWeb-Edu 541.3M,
+Wikipedia 139.5M, Gutenberg 139.5M, peS2o 91.5M. It falls 2% short because the v3 tokenizer packs ~4.4 characters
 per token against the 4.0 the budget assumes. Val and test have 48.4M and 49.6M
 tokens. `max_chars` is 5M: the earlier 400k cap rejected 578 Gutenberg books and
 left Gutenberg at ~27% of its budget.

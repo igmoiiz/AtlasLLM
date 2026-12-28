@@ -271,6 +271,24 @@ ctx 512 at batch 8 used 4.8 GB at 9623 tok/s, about the same speed as ctx 256;
 ctx 512 at batch 12 used 6.8 GB at 9992 tok/s. ctx 1024 at batch 4 used 6.2 GB at
 7533 tok/s (-22%).
 
+### Learning-rate check for v3 (2026-12-28)
+
+Hypothesis: the v3 run (ab3 architecture at ctx 512) wants a higher peak LR
+than the 2e-4 used so far. Each run: AtlasBase-v1 data and tokenizer, ctx 512,
+batch 8, 5k steps, 500 warmup, cosine, seed 42. Val loss:
+
+| LR | 1k | 2k | 3k | 4k (best) | Max grad norm after step 0 |
+|----|----|----|----|-----------|----------------------------|
+| 2e-4 | 7.011 | 6.335 | 6.018 | 5.860 | 1.46 |
+| 2.8e-4 | 6.922 | 6.231 | 5.899 | 5.728 | 1.31 |
+| 4e-4 | 6.884 | 6.159 | 5.793 | 5.588 | 1.30 |
+| 6e-4 | 6.865 | 6.101 | 5.630 | **5.379** | 1.18 |
+| 1e-3 | 6.928 | 6.343 | 5.951 | 5.655 | 56.7 (step 100, train loss 11.6) |
+
+Interpretation: the optimum is between 6e-4 and 1e-3. 1e-3 trails 6e-4 at
+every eval and has the only grad spike. A short cosine run favours higher LRs,
+and v3 holds its peak for ~200k steps under WSD, so v3 uses 6e-4.
+
 ## Experiment Integrity
 
 Rules:

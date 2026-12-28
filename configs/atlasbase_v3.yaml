@@ -118,7 +118,11 @@ tokenizer:
 
 training:
   batch_size: 8
-  learning_rate: 2.0e-4
+  # LR check (ab3 architecture, ctx 512, 5k-step cosine): val 5.860 @ 2e-4,
+  # 5.728 @ 2.8e-4, 5.588 @ 4e-4, 5.379 @ 6e-4. Gains still grew at 6e-4, so
+  # the short test is budget-limited; WSD holds the peak for ~200k steps, so
+  # the run stays at 6e-4 rather than chasing a higher short-run winner.
+  learning_rate: 6.0e-4
   weight_decay: 0.1
   weight_decay_scope: matrices
   # One epoch of the built train split: 911,280,172 tokens / (8 x 512)
@@ -143,8 +147,11 @@ checkpoint:
 
 logging:
   log_every: 100
-  val_every: 2000
-  max_val_batches: 200
+  # val.bin is interleaved in 4M-token rounds (FineWeb-Edu's chunk first), so
+  # the first 200 batches would score FineWeb-Edu only. 1,000 batches x 8 x 512
+  # = 4.1M tokens covers one full round of all four sources.
+  val_every: 5000
+  max_val_batches: 1000
   tensorboard: true
 
 device: "auto"

@@ -231,10 +231,11 @@ def test_pack_split_matches_encode_concatenation(tmp_path: Path, tokenizer: Atla
     records = _split_records("hello world", "second story line", "third")
     bin_path = tmp_path / "train.bin"
     result = packing.pack_split(tokenizer, iter(records), bin_path)
-    expected_ids = [i for r in records for i in tokenizer.encode(r["text"])]
+    expected_ids = [i for r in records for i in tokenizer.encode(r["text"], add_eos=True)]
     assert result["tokens"] == len(expected_ids)
     assert result["documents"] == len(records)
     assert np.fromfile(bin_path, dtype=np.uint16).tolist() == expected_ids
+    assert expected_ids.count(tokenizer.eos_id) == len(records)  # one boundary per document
 
 
 def test_write_meta_records_split_counts(tmp_path: Path, tokenizer: AtlasTokenizer) -> None:
@@ -248,7 +249,7 @@ def test_write_meta_records_split_counts(tmp_path: Path, tokenizer: AtlasTokeniz
         tokenizer_path="tok/path",
         meta_path=tmp_path / "meta.json",
     )
-    expected = sum(len(tokenizer.encode(r["text"])) for r in records)
+    expected = sum(len(tokenizer.encode(r["text"], add_eos=True)) for r in records)
     assert meta["splits"]["train"]["tokens"] == expected
     assert meta["splits"]["train"]["sequences"] == len(TextDataset(bin_path, 4))
     assert meta["vocab_size"] == tokenizer.vocab_size
@@ -394,11 +395,12 @@ def test_pipeline_builds_weighted_mixture_with_per_source_bins(tmp_path: Path) -
             "target_fraction": 0.5,
         },
     ]
-    for name in ("alpha", "beta"):
+    # alpha has too little text to fill its 200-token share; beta has plenty.
+    for name, n_rows in (("alpha", 8), ("beta", 400)):
         sources.acquire(
             identifier=f"test/{name}", hf_split="train",
             raw_dir=pipeline._paths(config)["raw"] / name, source_name=name,
-            rows=iter(f"The {name} story number {i} is about a fox and the river." for i in range(400)),
+            rows=iter(f"The {name} story number {i} is about a fox and the river." for i in range(n_rows)),
         )
 
     ctx = {"sources": [], "source_stats": [], "tokenizer_stats": {}, "bin_paths": {}}
@@ -446,7 +448,7 @@ def test_validate_bin_rejects_odd_bytes_and_range(tmp_path: Path, tokenizer: Atl
 
 
 def result_tokens(tokenizer: AtlasTokenizer, records: list[dict]) -> int:
-    return sum(len(tokenizer.encode(r["text"])) for r in records)
+    return sum(len(tokenizer.encode(r["text"], add_eos=True)) for r in records)
 
 
 # ---------------------------------------------------------------------------

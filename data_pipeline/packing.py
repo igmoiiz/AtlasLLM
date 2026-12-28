@@ -26,8 +26,13 @@ from tokenizer.tokenizer import AtlasTokenizer
 
 
 def _encode_document(tokenizer: AtlasTokenizer, text: str) -> list[int]:
-    """Encode one document and guard against uint16 overflow."""
-    ids = tokenizer.encode(text)
+    """Encode one document, ending it with ``<eos>``, and guard against uint16 overflow.
+
+    Packed documents sit end to end in one stream. The trailing ``<eos>`` marks
+    each boundary, so the model learns where a document ends (and can stop
+    generating there) instead of learning spurious cross-document transitions.
+    """
+    ids = tokenizer.encode(text, add_eos=True)
     if max(ids) > 65535:
         raise ValueError(
             f"token id {max(ids)} exceeds uint16 range; vocabulary must stay <= 65536"
@@ -49,7 +54,7 @@ def pack_split(
 ) -> dict:
     """Encode and pack an iterable of documents into one uint16 token file.
 
-    Documents are concatenated end-to-end in the returned stream.  For a
+    Documents are concatenated end-to-end, each followed by ``<eos>``.  For a
     language-modeling corpus this is the standard "packed sequence" format:
     training windows are contiguous slices of the token stream (dataloader
     slicing), so there is no cross-document padding and no wasted tokens.

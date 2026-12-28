@@ -128,6 +128,12 @@ Target  1:  [t_{T+1}, t_{T+2}, ..., t_{2T}]
 
 Each sequence is the next-token prediction task.
 
+Every packed document ends with `<eos>` (id 3), so the stream marks document
+boundaries: the model learns where text ends and can stop generating there,
+instead of learning transitions from one unrelated document into the next.
+Datasets built before 2026-12-28 (AtlasTiny, AtlasBase-v1/v2) have no
+separators; AtlasBase-v3 is the first built with them.
+
 ## Building the Dataset
 
 ```bash

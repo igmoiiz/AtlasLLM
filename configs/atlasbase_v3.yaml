@@ -12,7 +12,7 @@
 # Token counts per source are derived from target_fraction; per-source train,
 # validation and test files are written so perplexity can be reported per
 # source. See DOCUMENTATION/dataset.md for the mixing mechanics.
-# Target: GTX 1070 8GB VRAM, batch 8 x context 256 (measured 225 ms/step).
+# Target: GTX 1070 8GB VRAM, batch 8 x context 512 (measured 4.8 GB, 426 ms/step).
 
 pipeline:
   dataset:
@@ -91,13 +91,18 @@ pipeline:
 
 model:
   vocab_size: 16000
-  context_length: 256
+  context_length: 512
   d_model: 512
   n_layers: 10
   n_heads: 8
   d_ff: 2048
   dropout: 0.1
   bias: false
+  # Architecture chosen by the A/B ladder (DOCUMENTATION/experiments.md):
+  # scaled init + matrices-only decay, tied embeddings, RoPE; GELU kept.
+  init: scaled
+  tie_embeddings: true
+  positional: rope
 
 tokenizer:
   # Retrain on the v3 mixture so merges reflect books and papers too, not just
@@ -109,9 +114,10 @@ training:
   batch_size: 8
   learning_rate: 2.0e-4
   weight_decay: 0.1
-  # 930M tokens / (8 x 256) = 454,102 steps. WSD keeps the run resumable and
+  weight_decay_scope: matrices
+  # 930M tokens / (8 x 512) = 227,051 steps. WSD keeps the run resumable and
   # gives the final 10% a full anneal.
-  max_steps: 454102
+  max_steps: 227051
   warmup_steps: 2000
   schedule: wsd
   decay_frac: 0.10

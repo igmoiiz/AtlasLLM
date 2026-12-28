@@ -6,6 +6,7 @@ Usage:
     python -m training.train --config configs/debug.yaml --resume checkpoints/debug/run_20260101-000000/last.pt
     python -m training.train --config configs/debug.yaml --resume auto   # newest readable checkpoint
     python -m training.train --config configs/small.yaml --steps 500   # override max_steps
+    python -m training.train --config configs/sft_dolly.yaml           # fine-tune (data.format: sft)
 
 Loads a YAML config, builds the model and dataloaders, and runs the
 :class:`training.trainer.Trainer`. All run artifacts (checkpoints, metrics,
@@ -25,10 +26,11 @@ import yaml
 
 from data_pipeline.dataloader import EpochSampler
 from data_pipeline.dataset import TextDataset
+from data_pipeline.sft import SFTDataset
 from model.atlas_llm import AtlasLLM
 from model.config import ModelConfig
 from monitoring.system import device_info
-from training.checkpoint import newest_readable_checkpoint
+from training.checkpoint import load_model_weights, newest_readable_checkpoint
 from training.trainer import Trainer
 
 
@@ -87,6 +89,18 @@ def resolve_resume(request: str | None, config: dict) -> Path | None:
     return path
 
 
+DATA_FORMATS = ("tokens", "sft")
+
+
+def build_datasets(config: dict, context_length: int) -> dict:
+    """Train/val datasets for ``data.format``: ``tokens`` (packed .bin) or ``sft`` (masked .jsonl)."""
+    data_format = config["data"].get("format", "tokens")
+    if data_format not in DATA_FORMATS:
+        raise ValueError(f"data.format must be one of {DATA_FORMATS}, got {data_format!r}")
+    dataset_cls = SFTDataset if data_format == "sft" else TextDataset
+    return {split: dataset_cls(config["data"][f"{split}_path"], context_length) for split in ("train", "val")}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", required=True, help="Path to a configs/*.yaml file.")
@@ -103,10 +117,7 @@ def main() -> None:
 
     ctx = int(config["model"]["context_length"])
     batch_size = int(config["training"].get("batch_size", 2))
-    datasets = {
-        "train": TextDataset(config["data"]["train_path"], ctx),
-        "val": TextDataset(config["data"]["val_path"], ctx),
-    }
+    datasets = build_datasets(config, ctx)
     train_loader = torch.utils.data.DataLoader(
         datasets["train"],
         batch_size=batch_size,
@@ -122,6 +133,12 @@ def main() -> None:
         config["training"]["max_steps"] = args.steps
 
     resume_from = resolve_resume(args.resume, config)
+    # A fine-tune starts from pretrained weights; a resumed fine-tune restores
+    # them (and its optimizer) from its own checkpoint instead.
+    init_from = config["training"].get("init_from")
+    if init_from and resume_from is None:
+        source = load_model_weights(init_from, model)
+        print(f"initialized from {init_from} (pretrained step {source['step']})")
 
     run_dir = Path(config["checkpoint"]["dir"]) / f"run_{time.strftime('%Y%m%d-%H%M%S')}"
     run_dir.mkdir(parents=True, exist_ok=True)

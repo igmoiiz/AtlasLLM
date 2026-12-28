@@ -254,6 +254,40 @@ Tiny-overfit test (AGENTS.md rule 24), 512-token stream memorized on GPU:
 loss `7.27 -> 0.039` over 300 steps - full dataset → tokenizer → model → loss
 → optimizer → backward path proven before pretraining.
 
+## Instruction tuning (SFT)
+
+Stage 2 of the lifecycle: AtlasBase -> AtlasLLM-Instruct. It reuses the same
+`Trainer`, loss and checkpoints; only the dataset and the starting weights differ.
+
+```bash
+python -m data_pipeline.sft --config configs/sft_dolly.yaml    # build the data
+python -m training.train --config configs/sft_dolly.yaml       # fine-tune
+python -m scripts.chat --checkpoint <sft best.pt> --instruct   # talk to it
+```
+
+- **Data** (`data_pipeline/sft.py`): Dolly-15k (CC BY-SA 3.0). Rows are
+  normalized, empty and exact-duplicate rows dropped, and split by content hash
+  (95% train / 5% val). Examples longer than the context are dropped, not
+  truncated, so the model never learns to stop mid-answer. Built: 13,296 train
+  and 715 val examples (985 too long for 512 tokens, 15 duplicates).
+- **Prompt format** (`format_prompt`): plain-text `### Instruction:` /
+  `### Input:` / `### Response:` markers, followed by the response and `<eos>`.
+  The vocabulary is fixed after pretraining, so no new special tokens are added.
+  Training and `chat --instruct` use the same function.
+- **Loss mask** (`SFTDataset`): targets are `-100` (ignored by
+  `lm_cross_entropy`) on prompt positions and padding, so only the response and
+  its `<eos>` are learned. Right padding needs no attention mask, because the
+  causal mask already hides the padding that follows each response.
+- **Starting weights**: `training.init_from` loads model weights only
+  (`load_model_weights`); the optimizer, schedule and step start fresh. Resuming
+  a fine-tune with `--resume` restores its own checkpoint instead.
+- **Verification**: `tests/test_sft.py` checks the mask, the data build, the
+  weights-only load and a tiny-overfit gate (4 examples memorized, and greedy
+  decoding from the prompt alone reproduces each response).
+
+Limitation: there is no automatic contamination check of Dolly against the
+harness probes yet.
+
 ## Measured performance
 
 | Run | Params | Tokens | Throughput | VRAM peak | Best val loss |

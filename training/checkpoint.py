@@ -86,6 +86,22 @@ def load_checkpoint(path: str | Path, *, model, optimizer, scheduler) -> Checkpo
     )
 
 
+def load_model_weights(path: str | Path, model) -> dict:
+    """Load only the model weights from a checkpoint into ``model`` in place.
+
+    Fine-tuning starts from a pretrained model but with its own optimizer,
+    schedule and step 0, so the optimizer/scheduler state is ignored. Loading
+    is strict: a shape or name mismatch means the config does not match the
+    checkpoint's architecture. Returns the checkpoint's ``step`` and ``metrics``.
+    """
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Checkpoint not found: {path}")
+    payload = torch.load(path, map_location="cpu", weights_only=True)
+    model.load_state_dict(payload["model_state"])
+    return {"step": payload.get("step", 0), "metrics": payload.get("metrics", {})}
+
+
 def newest_readable_checkpoint(root: str | Path) -> Path | None:
     """Newest ``run_*/{last,best}.pt`` under ``root`` that actually loads.
 

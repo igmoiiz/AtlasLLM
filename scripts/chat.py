@@ -2,6 +2,7 @@
 
     python -m scripts.chat --checkpoint <ckpt> --config <config.yaml>
     python -m scripts.chat --checkpoint <ckpt> --safety [--policy safety/policy.yaml]
+    python -m scripts.chat --checkpoint <sft ckpt> --instruct   # instruction-tuned model
 
 Each prompt is completed with the KV cache and streamed token-by-token. With
 ``--safety`` the prompt and the response pass through the policy filters, which
@@ -14,6 +15,7 @@ import argparse
 import logging
 import sys
 
+from data_pipeline.sft import format_prompt
 from inference.engine import InferenceEngine
 from safety.guardrails import Guardrails
 from safety.policy import load_policy
@@ -33,6 +35,10 @@ def main() -> None:
         help="Ban ids that would repeat an n-gram of this size (default 4; 0 disables)",
     )
     parser.add_argument("--safety", action="store_true", help="Filter prompts and responses through the safety policy")
+    parser.add_argument(
+        "--instruct", action="store_true",
+        help="Wrap each message in the SFT prompt format (for instruction-tuned checkpoints)",
+    )
     parser.add_argument("--policy", help="Policy YAML (default: safety/policy.yaml)")
     args = parser.parse_args()
 
@@ -55,6 +61,8 @@ def main() -> None:
             continue
         if prompt.strip().lower() in {"quit", "exit", "q"}:
             break
+        if args.instruct:
+            prompt = format_prompt(prompt)
 
         generate_kwargs = {
             "max_new_tokens": args.max_tokens,

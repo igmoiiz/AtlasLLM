@@ -1,13 +1,19 @@
 """Checkpoint save/load/resume tests."""
 
 import os
+from pathlib import Path
 
 import pytest
 import torch
 
 from model.atlas_llm import AtlasLLM
 from model.config import ModelConfig
-from training.checkpoint import load_checkpoint, newest_readable_checkpoint, save_checkpoint
+from training.checkpoint import (
+    _replace_with_retry,
+    load_checkpoint,
+    newest_readable_checkpoint,
+    save_checkpoint,
+)
 from training.scheduler import build_lr_scheduler
 from training.train import resolve_resume
 
@@ -129,3 +135,35 @@ def test_resolve_resume_auto_without_readable_checkpoint_raises(tmp_path):
 def test_resolve_resume_explicit_missing_path_raises(tmp_path):
     with pytest.raises(FileNotFoundError):
         resolve_resume(str(tmp_path / "nope.pt"), {})
+
+
+def test_replace_retries_while_target_is_locked(tmp_path, monkeypatch):
+    # Windows refuses to rename over a file another process has open; the save
+    # must wait it out instead of crashing the run.
+    tmp, target = tmp_path / "last.pt.tmp", tmp_path / "last.pt"
+    tmp.write_bytes(b"new")
+    target.write_bytes(b"old")
+    real_replace, calls = Path.replace, []
+
+    def flaky_replace(self, dst):
+        calls.append(dst)
+        if len(calls) < 3:
+            raise PermissionError("locked")
+        return real_replace(self, dst)
+
+    monkeypatch.setattr(Path, "replace", flaky_replace)
+    _replace_with_retry(tmp, target, attempts=5, delay=0)
+    assert len(calls) == 3
+    assert target.read_bytes() == b"new"
+
+
+def test_replace_gives_up_after_attempts(tmp_path, monkeypatch):
+    tmp = tmp_path / "x.tmp"
+    tmp.write_bytes(b"new")
+
+    def locked(self, dst):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(PermissionError):
+        _replace_with_retry(tmp, tmp_path / "x", attempts=3, delay=0)

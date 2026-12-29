@@ -10,6 +10,7 @@ actually deserializes (``--resume auto``).
 
 import os
 import pickle
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,24 @@ import torch
 # A truncated checkpoint fails in the deserializer rather than as a missing
 # file; these are the failure modes observed from interrupted writes.
 _READ_ERRORS = (RuntimeError, EOFError, OSError, pickle.UnpicklingError, zipfile.BadZipFile)
+
+
+def _replace_with_retry(tmp: Path, path: Path, attempts: int = 20, delay: float = 0.5) -> None:
+    """Rename ``tmp`` over ``path``, retrying while another process holds ``path`` open.
+
+    On Windows a rename onto a file that any process has open (a reader such as
+    the web UI's Training tab, antivirus, the search indexer) raises
+    PermissionError. Those holds last milliseconds to seconds, so waiting up to
+    ``attempts * delay`` seconds is far cheaper than crashing a multi-hour run.
+    """
+    for attempt in range(attempts):
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
 
 
 @dataclass
@@ -59,7 +78,7 @@ def save_checkpoint(
         # how AtlasBase-v2 lost last.pt twice.
         f.flush()
         os.fsync(f.fileno())
-    tmp.replace(path)
+    _replace_with_retry(tmp, path)
     return path
 
 

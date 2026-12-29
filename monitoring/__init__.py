@@ -5,6 +5,9 @@
 
 One implementation for the trainer, the benchmark script, and reproducibility
 metadata (AGENTS.md rule 6).
+
+``monitoring.inspection`` (imported directly) captures activations and weight
+statistics for the browser UI's Neurons and Training pages.
 """
 
 from monitoring.system import MB, DeviceInfo, VramUsage, device_info, vram_usage

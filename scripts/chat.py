@@ -9,22 +9,27 @@ Each prompt is completed with the KV cache and streamed token-by-token. With
 means the response is generated in one piece (output filtering cannot retract
 already-printed tokens). Type ``quit`` / ``exit`` (or Ctrl-C) to leave. Empty
 lines are skipped.
+
+The model/sampling flags, loading, and safety-warning helpers here are shared
+with the browser front end (``scripts/web_chat.py``) so the two never drift.
 """
 
 import argparse
 import logging
 import sys
+from typing import BinaryIO
 
 from data_pipeline.sft import format_prompt
 from inference.engine import InferenceEngine
-from safety.guardrails import Guardrails
+from safety.guardrails import GuardedResponse, Guardrails
 from safety.policy import load_policy
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Chat with a trained AtlasLLM checkpoint.")
+def add_model_args(parser: argparse.ArgumentParser, device: str) -> None:
+    """Checkpoint, mode, safety, device, and sampling-default flags."""
     parser.add_argument("--checkpoint", required=True, help="Path to a training checkpoint (.pt)")
     parser.add_argument("--config", help="Training config YAML (auto-loaded from the checkpoint when omitted)")
+    parser.add_argument("--device", default=device, help=f"cpu | cuda | auto (default {device})")
     parser.add_argument("--max-tokens", type=int, default=200)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=50)
@@ -40,13 +45,51 @@ def main() -> None:
         help="Wrap each message in the SFT prompt format (for instruction-tuned checkpoints)",
     )
     parser.add_argument("--policy", help="Policy YAML (default: safety/policy.yaml)")
+
+
+def generate_kwargs(args: argparse.Namespace) -> dict:
+    """``engine.generate`` / ``engine.stream`` keyword arguments from the flags."""
+    return {
+        "max_new_tokens": args.max_tokens,
+        "temperature": args.temperature,
+        "top_k": args.top_k,
+        "top_p": args.top_p,
+        "seed": args.seed,
+        "no_repeat_ngram_size": args.no_repeat_ngram_size,
+    }
+
+
+def load(args: argparse.Namespace, source: BinaryIO | None = None) -> tuple[InferenceEngine, Guardrails | None]:
+    """Build the engine, plus guardrails when ``--safety`` is on.
+
+    ``source`` is the checkpoint already read into memory (default: read ``--checkpoint``).
+    """
+    engine = InferenceEngine.from_checkpoint(
+        source if source is not None else args.checkpoint, config=args.config, tokenizer=None, device=args.device
+    )
+    if not args.safety:
+        return engine, None
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
+    return engine, Guardrails(engine, load_policy(args.policy) if args.policy else None)
+
+
+def to_model_prompt(message: str, instruct: bool) -> str:
+    """The exact string fed to the model for a user message."""
+    return format_prompt(message) if instruct else message
+
+
+def safety_warnings(guarded: GuardedResponse) -> list[str]:
+    """Reasons of the input/output decisions that warned (did not block)."""
+    return [d.reason for d in (guarded.input, guarded.output) if d is not None and d.action == "warn"]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Chat with a trained AtlasLLM checkpoint.")
+    add_model_args(parser, device="auto")
     args = parser.parse_args()
 
-    engine = InferenceEngine.from_checkpoint(args.checkpoint, config=args.config, tokenizer=None, device="auto")
-    guardrails = None
-    if args.safety:
-        logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
-        guardrails = Guardrails(engine, load_policy(args.policy) if args.policy else None)
+    engine, guardrails = load(args)
+    if guardrails is not None:
         print(f"safety: on ({len(guardrails.policy.input_rules)} input rules, "
               f"{len(guardrails.policy.output_rules)} output rules)")
 
@@ -61,26 +104,16 @@ def main() -> None:
             continue
         if prompt.strip().lower() in {"quit", "exit", "q"}:
             break
-        if args.instruct:
-            prompt = format_prompt(prompt)
+        prompt = to_model_prompt(prompt, args.instruct)
 
-        generate_kwargs = {
-            "max_new_tokens": args.max_tokens,
-            "temperature": args.temperature,
-            "top_k": args.top_k,
-            "top_p": args.top_p,
-            "seed": args.seed,
-            "no_repeat_ngram_size": args.no_repeat_ngram_size,
-        }
         sys.stdout.write("atlas> ")
         if guardrails is not None:
-            guarded = guardrails.complete(prompt, **generate_kwargs)
+            guarded = guardrails.complete(prompt, **generate_kwargs(args))
             print(guarded.text.strip())
-            for decision in (guarded.input, guarded.output):
-                if decision is not None and decision.action == "warn":
-                    print(f"  [safety warning: {decision.reason}]")
+            for reason in safety_warnings(guarded):
+                print(f"  [safety warning: {reason}]")
             continue
-        for chunk in engine.stream(prompt, **generate_kwargs):
+        for chunk in engine.stream(prompt, **generate_kwargs(args)):
             sys.stdout.write(chunk)
             sys.stdout.flush()
         print()

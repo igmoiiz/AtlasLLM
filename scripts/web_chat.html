@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AtlasLLM</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --border: #e2e1dc;
+    --accent: #2f6feb; --accent2: #d9480f; --you: #eef3fe; --warn-bg: #fff4d6; --warn: #7a5300; --err: #b42318;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151515; --panel: #1e1e1e; --text: #e8e8e6; --muted: #9a9a95; --border: #333331;
+      --accent: #6d9eff; --accent2: #ff8f5a; --you: #1d2a44; --warn-bg: #3a2f12; --warn: #f2c766; --err: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+  header { display: flex; gap: .5rem; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 1rem; margin: 0 1rem 0 0; }
+  nav { display: flex; gap: .25rem; margin-right: auto; }
+  nav button { border: 0; background: none; color: var(--muted); padding: .3rem .7rem; }
+  nav button[aria-selected="true"] { color: var(--text); background: var(--panel); border: 1px solid var(--border); }
+  .badge { font-size: .75rem; padding: .1rem .5rem; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.on { color: var(--accent); border-color: var(--accent); }
+  .page { flex: 1; min-height: 0; }
+  .page[hidden] { display: none !important; }
+  #page-chat { display: grid; grid-template-columns: minmax(0, 1fr) 330px; }
+  .scroll { overflow-y: auto; padding: 1rem; }
+  main { display: flex; flex-direction: column; min-height: 0; }
+  #transcript { flex: 1; display: flex; flex-direction: column; gap: .9rem; }
+  .note { color: var(--muted); font-size: .88rem; max-width: 52rem; }
+  .msg { max-width: 46rem; padding: .6rem .8rem; border-radius: 10px; border: 1px solid var(--border);
+         background: var(--panel); white-space: pre-wrap; word-wrap: break-word; }
+  .msg.you { background: var(--you); align-self: flex-end; }
+  .msg .who { display: block; font-size: .72rem; color: var(--muted); margin-bottom: .2rem; white-space: normal; }
+  .stats { font: .75rem var(--mono); color: var(--muted); margin-top: .4rem; white-space: normal; }
+  .warning { background: var(--warn-bg); color: var(--warn); font-size: .82rem; padding: .3rem .5rem;
+             border-radius: 6px; margin-top: .4rem; white-space: normal; }
+  .error { color: var(--err); }
+  .tok { border-radius: 3px; cursor: pointer; }
+  .tok:hover, .tok.sel { outline: 1px solid var(--accent); }
+  body.confidence .tok { background: hsla(var(--h), 70%, 50%, .28); }
+  details { margin-top: .4rem; font-size: .82rem; white-space: normal; }
+  summary { cursor: pointer; color: var(--muted); }
+  pre { font: .8rem var(--mono); background: var(--bg); padding: .5rem; border-radius: 6px; white-space: pre-wrap; margin: .3rem 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 2px; margin: .3rem 0; }
+  .chip { font: .75rem var(--mono); border: 1px solid var(--border); border-radius: 3px; padding: 0 .25rem; }
+  form { display: flex; gap: .5rem; padding: .7rem 1rem; border-top: 1px solid var(--border); }
+  textarea { flex: 1; resize: none; font: inherit; padding: .5rem .6rem; border-radius: 8px;
+             border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  button, select { font: inherit; padding: .35rem .8rem; border-radius: 8px; border: 1px solid var(--border);
+                   background: var(--panel); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  aside { border-left: 1px solid var(--border); font-size: .85rem; }
+  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 1.1rem 0 .4rem; }
+  aside h2:first-child { margin-top: 0; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .7rem; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; }
+  label.row { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; gap: .5rem; margin: .25rem 0; }
+  label.row input { width: 100%; padding: .2rem .4rem; font: inherit; border: 1px solid var(--border);
+                    border-radius: 6px; background: var(--panel); color: var(--text); }
+  table { border-collapse: collapse; font: .8rem var(--mono); }
+  td, th { padding: .1rem .5rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  td.p, th.p { text-align: right; }
+  tr.chosen td { color: var(--accent); }
+  tr.pick { cursor: pointer; }
+  tr.pick:hover td, tr.pick.sel td { background: var(--you); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .5rem 0; font-size: .85rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1rem; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: .7rem .9rem; min-width: 0; }
+  .card h2 { margin-top: 0; }
+  canvas { display: block; max-width: 100%; image-rendering: pixelated; cursor: crosshair; }
+  svg text { fill: var(--muted); font: 10px var(--mono); }
+  #tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--border);
+         border-radius: 6px; padding: .2rem .45rem; font: .75rem var(--mono); display: none; z-index: 9; white-space: pre; }
+  @media (max-width: 800px) { #page-chat { grid-template-columns: 1fr; } aside { border-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AtlasLLM</h1>
+  <nav role="tablist">
+    <button role="tab" data-page="chat" aria-selected="true">Chat</button>
+    <button role="tab" data-page="neurons" aria-selected="false">Neurons</button>
+    <button role="tab" data-page="training" aria-selected="false">Training</button>
+  </nav>
+  <span id="mode" class="badge">…</span>
+  <span id="safety" class="badge">safety …</span>
+</header>
+
+<!-- ------------------------------------------------------------ chat -->
+<section id="page-chat" class="page">
+  <main>
+    <div class="toolbar" style="padding:0 1rem;justify-content:flex-end"><button id="clear" type="button">Clear chat</button></div>
+    <div id="transcript" class="scroll" aria-live="polite">
+      <p class="note" id="intro">Loading model info…</p>
+    </div>
+    <form id="composer">
+      <textarea id="prompt" rows="2" placeholder="Enter sends · Shift+Enter for a new line" aria-label="Prompt"></textarea>
+      <button id="send" class="primary" type="submit">Send</button>
+      <button id="stop" type="button" disabled>Stop</button>
+    </form>
+  </main>
+  <aside class="scroll">
+    <h2>Model</h2>
+    <dl id="model"></dl>
+    <h2>Sampling</h2>
+    <div id="settings"></div>
+    <label class="row"><span>Color by confidence</span><input id="confidence" type="checkbox" style="width:auto"></label>
+    <h2>Token</h2>
+    <div id="token" class="note">Click a generated token to see the model's top alternatives.</div>
+  </aside>
+</section>
+
+<!-- --------------------------------------------------------- neurons -->
+<section id="page-neurons" class="page scroll" hidden>
+  <p class="note">What the loaded model computes for one prompt (a single forward pass, first 64 tokens).
+    "Neurons" are the MLP hidden units of each layer (the input of the down projection). Each layer has
+    <span id="dff">d_ff</span> of them; the heatmap shows the <b>48 with the largest |activation|</b> on this prompt.
+    Orange = positive, blue = negative.</p>
+  <div class="toolbar">
+    <textarea id="n-prompt" rows="2" style="max-width:40rem">The cat sat on the mat because it was tired.</textarea>
+    <button id="n-run" class="primary">Inspect</button>
+    <span id="n-status" class="note"></span>
+  </div>
+  <div id="n-body" hidden>
+    <div class="toolbar">
+      <label>Layer <select id="n-layer"></select></label>
+      <label>Head <select id="n-head"></select></label>
+      <span id="n-layerinfo" class="note"></span>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2>MLP neurons · tokens × top neurons</h2><canvas id="n-heat"></canvas>
+        <p class="note">Hover for values; click a column to rank the prompt's tokens for that neuron.</p>
+        <div id="n-neuron"></div></div>
+      <div class="card"><h2>Attention · query (rows) → key (cols)</h2><canvas id="n-attn"></canvas>
+        <p class="note">Each row is one token's attention over earlier tokens (causal: upper triangle is empty).</p></div>
+      <div class="card"><h2>Residual stream norm per token</h2><div id="n-resid"></div>
+        <p class="note">‖x‖ of the residual stream per token: orange = after the selected layer; blue = after every layer (fainter = earlier, bottom-most is the embedding).</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- -------------------------------------------------------- training -->
+<section id="page-training" class="page scroll" hidden>
+  <div class="toolbar">
+    <label>Run <select id="t-run"></select></label>
+    <button id="t-refresh">Refresh</button>
+    <label><input id="t-auto" type="checkbox" checked> auto-refresh 30 s</label>
+    <span id="t-status" class="note"></span>
+  </div>
+  <p class="note">Read-only: curves come from the run's <code>metrics.jsonl</code>. Weight "learning" is measured at
+    <b>checkpoint granularity</b>: the trainer overwrites <code>last.pt</code> every save interval (1000 steps for v3),
+    and this page diffs each checkpoint it sees against the previous one it saw while the server is running.
+    It does not see individual steps.</p>
+  <div class="grid2" id="t-charts"></div>
+  <h2>Learning · weights per checkpoint</h2>
+  <div class="toolbar"><label>Checkpoint <select id="t-snap"></select></label><span id="t-snapinfo" class="note"></span></div>
+  <div class="grid2">
+    <div class="card" style="overflow-x:auto"><table id="t-weights"></table></div>
+    <div class="card" style="align-self:start;position:sticky;top:0"><h2 id="t-rowtitle">Per-neuron change</h2><canvas id="t-rows"></canvas>
+      <p class="note" id="t-rownote">Pick a matrix with a recorded change. Each cell is one output neuron (row of W):
+        ‖ΔW_row‖ / ‖W_row‖ since the previous checkpoint, laid out row-major.</p></div>
+  </div>
+</section>
+
+<div id="tip"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+// Make whitespace visible in token views without touching the transcript text.
+const show = (s) => s.replace(/ /g, "·").replace(/\n/g, "↵").replace(/\t/g, "→") || "∅";
+const pct = (p) => (100 * p).toFixed(p < 0.01 ? 2 : 1) + "%";
+const fmt = (v) => (v === null || v === undefined ? "—" : Math.abs(v) >= 1000 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : +v.toFixed(4));
+async function getJSON(url, opts) {
+  const res = await fetch(url, opts);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+// ---------------------------------------------------------------- tabs
+for (const tab of document.querySelectorAll("nav button")) {
+  tab.addEventListener("click", () => {
+    for (const t of document.querySelectorAll("nav button")) t.setAttribute("aria-selected", t === tab);
+    for (const p of document.querySelectorAll(".page")) p.hidden = p.id !== "page-" + tab.dataset.page;
+    if (tab.dataset.page === "training" && !trainingLoaded) initTraining();
+  });
+}
+
+// ------------------------------------------------------------ tooltip
+const tip = $("tip");
+function showTip(e, text) { tip.textContent = text; tip.style.display = "block"; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px"; }
+const hideTip = () => { tip.style.display = "none"; };
+
+// Diverging color: blue (negative) → transparent → orange (positive), |v|/max sets strength.
+function diverging(v, max) {
+  const a = Math.min(1, Math.abs(v) / (max || 1));
+  return v >= 0 ? `rgba(230,100,30,${a})` : `rgba(50,110,230,${a})`;
+}
+
+// Draw a rows×cols matrix as cells; returns a cell lookup for hover/click.
+function heatmap(canvas, rows, cols, color, cell = 8) {
+  canvas.width = cols * cell; canvas.height = rows * cell;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const fill = color(r, c);
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(c * cell, r * cell, cell, cell); }
+  }
+  return (e) => {
+    const box = canvas.getBoundingClientRect();
+    const c = Math.floor((e.clientX - box.left) / box.width * cols), r = Math.floor((e.clientY - box.top) / box.height * rows);
+    return r >= 0 && r < rows && c >= 0 && c < cols ? [r, c] : null;
+  };
+}
+
+// Small SVG line chart: series = [{points: [[x, y]...], color}], optional log-y.
+function lineChart(title, series, { log = false } = {}) {
+  const W = 460, H = 170, L = 52, B = 22, ns = "http://www.w3.org/2000/svg";
+  const card = el("div", "card");
+  card.append(el("h2", "", title));
+  const pts = series.flatMap((s) => s.points).filter(([, y]) => y !== null && y !== undefined && (!log || y > 0));
+  if (!pts.length) { card.append(el("p", "note", "no data")); return card; }
+  const ty = (y) => (log ? Math.log10(y) : y);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => ty(p[1]));
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const sx = (x) => L + (x - x0) / ((x1 - x0) || 1) * (W - L - 8), sy = (y) => H - B - (ty(y) - y0) / ((y1 - y0) || 1) * (H - B - 8);
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%";
+  const add = (tag, attrs, text) => { const n = document.createElementNS(ns, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text !== undefined) n.textContent = text; svg.append(n); return n; };
+  add("line", { x1: L, x2: W - 8, y1: H - B, y2: H - B, stroke: "currentColor", "stroke-opacity": .2 });
+  const yLabel = (v) => fmt(log ? 10 ** v : v);
+  add("text", { x: L - 4, y: 12, "text-anchor": "end" }, yLabel(y1));
+  add("text", { x: L - 4, y: H - B, "text-anchor": "end" }, yLabel(y0));
+  add("text", { x: L, y: H - 6 }, "step " + x0);
+  add("text", { x: W - 8, y: H - 6, "text-anchor": "end" }, "step " + x1);
+  for (const s of series) {
+    const p = s.points.filter(([, y]) => y !== null && y !== undefined && (!log || y > 0));
+    if (!p.length) continue;
+    add("polyline", { points: p.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(" "), fill: "none", stroke: s.color, "stroke-width": 1.4, "stroke-opacity": s.opacity ?? 1 });
+    if (s.label) add("text", { x: W - 8, y: 12 + 12 * series.indexOf(s), "text-anchor": "end", style: `fill:${s.color}` }, `${s.label} ${fmt(p[p.length - 1][1])}`);
+  }
+  card.append(svg);
+  return card;
+}
+
+// =============================================================== chat
+const FIELDS = [
+  ["max_new_tokens", "Max tokens", 1],
+  ["temperature", "Temperature", 0.05],
+  ["top_k", "Top-k (0 off)", 1],
+  ["top_p", "Top-p", 0.01],
+  ["no_repeat_ngram_size", "No-repeat n-gram", 1],
+  ["seed", "Seed (blank random)", 1],
+];
+let info = null;
+let controller = null;
+
+function addRow(dl, key, value) {
+  dl.append(el("dt", "", key), el("dd", "", String(value)));
+}
+
+async function loadInfo() {
+  info = await getJSON("/api/info");
+  const a = info.architecture;
+  $("mode").textContent = info.mode + " mode";
+  $("mode").classList.toggle("on", info.mode === "instruct");
+  $("safety").textContent = "safety " + (info.safety ? "on" : "off");
+  $("safety").classList.toggle("on", info.safety);
+  $("dff").textContent = a.d_ff;
+  const dl = $("model");
+  addRow(dl, "checkpoint", info.checkpoint);
+  addRow(dl, "step", info.step ?? "—");
+  for (const [k, v] of Object.entries(info.metrics || {})) addRow(dl, k, typeof v === "number" ? v.toFixed(4) : v);
+  addRow(dl, "parameters", (info.parameters / 1e6).toFixed(1) + "M");
+  addRow(dl, "layers × d_model", `${a.n_layers} × ${a.d_model}`);
+  addRow(dl, "heads / d_ff", `${a.n_heads} / ${a.d_ff}`);
+  addRow(dl, "context", a.context_length);
+  addRow(dl, "vocab", a.vocab_size);
+  addRow(dl, "positional", a.positional);
+  addRow(dl, "FFN / tied emb.", `${a.ffn} / ${a.tie_embeddings ? "yes" : "no"}`);
+  addRow(dl, "tokenizer", info.tokenizer ?? "—");
+  addRow(dl, "device / dtype", `${info.device} / ${info.dtype}`);
+
+  for (const [name, label, step] of FIELDS) {
+    const [lo, hi] = info.limits[name];
+    const input = el("input");
+    Object.assign(input, { type: "number", id: "f_" + name, min: lo, max: hi, step });
+    const value = info.defaults[name];
+    input.value = value === null || value === undefined ? "" : value;
+    const row = el("label", "row");
+    row.append(el("span", "", label), input);
+    $("settings").append(row);
+  }
+  $("intro").textContent = info.mode === "instruct"
+    ? "Instruct mode: each message is wrapped in the instruction template and answered independently (no conversation memory)."
+    : "Completion mode: this is a base language model, not a chat assistant. It continues your text. Each message is an independent prompt (no conversation memory).";
+}
+
+function settings() {
+  const body = {};
+  for (const [name] of FIELDS) {
+    const raw = $("f_" + name).value.trim();
+    if (name === "seed") body.seed = raw === "" ? null : Number(raw);
+    else if (raw !== "") body[name] = Number(raw);
+  }
+  return body;
+}
+
+function showToken(t, span) {
+  document.querySelectorAll(".tok.sel").forEach((n) => n.classList.remove("sel"));
+  span.classList.add("sel");
+  const box = $("token");
+  box.replaceChildren();
+  box.className = "";
+  const dl = el("dl");
+  addRow(dl, "text", show(t.label));
+  addRow(dl, "id", t.id);
+  addRow(dl, "probability", pct(t.prob));
+  box.append(dl, el("p", "note", "Model's top 5 next tokens (raw softmax, before temperature/top-k/top-p):"));
+  const table = el("table");
+  for (const [id, label, p] of t.top) {
+    const tr = el("tr", id === t.id ? "chosen" : "");
+    tr.append(el("td", "", show(label)), el("td", "", id), el("td", "p", pct(p)));
+    table.append(tr);
+  }
+  box.append(table);
+  if (!t.top.some(([id]) => id === t.id)) box.append(el("p", "note", "The sampled token was outside the top 5."));
+}
+
+function statsLine(s, ctx) {
+  const parts = [
+    `stop: ${s.stop}`,
+    `prompt ${s.prompt_tokens} + gen ${s.generated_tokens} tok`,
+    `context ${s.prompt_tokens + s.generated_tokens}/${ctx}`,
+    `TTFT ${s.ttft_ms} ms`,
+    `total ${s.total_ms} ms`,
+  ];
+  if (s.tokens_per_sec !== null) parts.push(`${s.tokens_per_sec} tok/s`);
+  return parts.join(" · ");
+}
+
+async function send(message) {
+  const transcript = $("transcript");
+  const you = el("div", "msg you");
+  you.append(el("span", "who", "you"), document.createTextNode(message));
+  const bot = el("div", "msg");
+  const body = el("span");
+  const stats = el("div", "stats", "waiting…");
+  bot.append(el("span", "who", "atlas"), body, stats);
+  transcript.append(you, bot);
+  transcript.scrollTop = transcript.scrollHeight;
+
+  controller = new AbortController();
+  $("send").disabled = true;
+  $("stop").disabled = false;
+  const started = performance.now();
+  let ctx = info.architecture.context_length, generated = 0, done = null, stopped = false, promptTokens = 0, firstAt = null;
+  try {
+    const res = await fetch("/api/generate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: message, ...settings() }), signal: controller.signal,
+    });
+    if (!res.ok) throw new Error((await res.json()).error || res.statusText);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done: end } = await reader.read();
+      if (end) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "prompt") {
+          ctx = ev.context_length;
+          const d = el("details");
+          d.append(el("summary", "", `Under the hood: model prompt (${ev.tokens.length} tokens)`),
+                   el("pre", "", ev.model_prompt));
+          const chips = el("div", "chips");
+          for (const [id, label] of ev.tokens) {
+            const c = el("span", "chip", show(label));
+            c.title = "id " + id;
+            chips.append(c);
+          }
+          d.append(chips);
+          if (ev.dropped_tokens > 0) {
+            d.append(el("div", "warning", `The oldest ${ev.dropped_tokens} prompt tokens were dropped to fit ` +
+              `prompt + max tokens into the ${ev.context_length}-token context; the model saw only the tokens above.`));
+            d.open = true;
+          }
+          promptTokens = ev.tokens.length;
+          bot.insertBefore(d, stats);
+        } else if (ev.type === "token") {
+          generated++;
+          firstAt = firstAt ?? performance.now();
+          const span = el("span", "tok", ev.text);
+          span.style.setProperty("--h", Math.round(120 * ev.prob)); // red (unsure) → green (confident)
+          const t = { ...ev, label: ev.text || ev.top.find(([id]) => id === ev.id)?.[1] || "" };
+          span.title = `${pct(ev.prob)} · id ${ev.id}`;
+          span.addEventListener("click", () => showToken(t, span));
+          body.append(span);
+          stats.textContent = `${generated} tokens · ${((performance.now() - started) / 1000).toFixed(1)} s`;
+        } else if (ev.type === "text") {
+          body.textContent = ev.text;
+        } else if (ev.type === "warning") {
+          bot.insertBefore(el("div", "warning", "Safety warning: " + ev.reason), stats);
+        } else if (ev.type === "done") {
+          done = ev;
+        } else if (ev.type === "error") {
+          throw new Error(ev.error);
+        }
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+    }
+  } catch (err) {
+    if (err.name === "AbortError") stopped = true;
+    else stats.replaceChildren(el("span", "error", "Error: " + err.message));
+  } finally {
+    if (done) stats.textContent = statsLine(done, ctx);
+    else if (stopped) {
+      // Measured in the browser, so it includes network time; close to the server's numbers on localhost.
+      const end = performance.now(), decode = firstAt ? (end - firstAt) / 1000 : 0;
+      stats.textContent = statsLine({
+        stop: "user", prompt_tokens: promptTokens, generated_tokens: generated,
+        ttft_ms: firstAt ? Math.round(firstAt - started) : "—", total_ms: Math.round(end - started),
+        tokens_per_sec: generated > 1 && decode > 0 ? +((generated - 1) / decode).toFixed(2) : null,
+      }, ctx);
+    }
+    controller = null;
+    $("send").disabled = false;
+    $("stop").disabled = true;
+  }
+}
+
+$("composer").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const message = $("prompt").value;
+  if (!message.trim() || controller) return;
+  $("prompt").value = "";
+  send(message);
+});
+$("prompt").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    $("composer").requestSubmit();
+  }
+});
+$("stop").addEventListener("click", () => controller && controller.abort());
+$("clear").addEventListener("click", () => {
+  $("transcript").replaceChildren($("intro"));
+  $("token").replaceChildren("Click a generated token to see the model's top alternatives.");
+  $("token").className = "note";
+});
+$("confidence").addEventListener("change", (e) => document.body.classList.toggle("confidence", e.target.checked));
+
+// ============================================================ neurons
+let nview = null;
+
+async function runNeurons() {
+  const prompt = $("n-prompt").value;
+  if (!prompt.trim()) return;
+  $("n-run").disabled = true;
+  $("n-status").textContent = "running forward pass…";
+  try {
+    nview = await getJSON("/api/neurons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+    $("n-status").textContent = `${nview.tokens.length} tokens${nview.truncated ? " (prompt truncated to the first 64)" : ""}`;
+    const layer = $("n-layer"), head = $("n-head");
+    layer.replaceChildren(...nview.layers.map((_, i) => new Option(i, i)));
+    head.replaceChildren(...nview.layers[0].attention.map((_, i) => new Option(i, i)));
+    $("n-body").hidden = false;
+    drawNeurons();
+  } catch (err) {
+    $("n-status").replaceChildren(el("span", "error", "Error: " + err.message));
+  } finally {
+    $("n-run").disabled = false;
+  }
+}
+
+function drawNeurons() {
+  const L = +$("n-layer").value, H = +$("n-head").value, layer = nview.layers[L], toks = nview.tokens;
+  $("n-layerinfo").textContent = `${pct(layer.active_fraction)} of this layer's ${nview.d_ff} neurons are > 0 on average`;
+  // MLP heatmap: rows = tokens, columns = the layer's most active neurons.
+  const vals = layer.values, max = Math.max(...vals.flat().map(Math.abs));
+  const heat = $("n-heat");
+  const at = heatmap(heat, toks.length, layer.neurons.length, (r, c) => diverging(vals[r][c], max), 10);
+  heat.onmousemove = (e) => { const p = at(e); if (!p) return hideTip(); const [r, c] = p; showTip(e, `neuron ${layer.neurons[c]}\ntoken ${r}: ${show(toks[r])}\nactivation ${vals[r][c]}`); };
+  heat.onmouseleave = hideTip;
+  heat.onclick = (e) => { const p = at(e); if (p) neuronDetail(L, p[1]); };
+  $("n-neuron").replaceChildren();
+  // Attention heatmap for the selected head.
+  const A = layer.attention[H], attn = $("n-attn");
+  const atA = heatmap(attn, toks.length, toks.length, (r, c) => (c <= r ? `rgba(110,140,255,${Math.sqrt(A[r][c])})` : null), Math.max(4, Math.floor(420 / toks.length)));
+  attn.onmousemove = (e) => { const p = atA(e); if (!p) return hideTip(); const [r, c] = p; showTip(e, `query ${r}: ${show(toks[r])}\nkey ${c}: ${show(toks[c])}\nweight ${c <= r ? A[r][c] : "masked"}`); };
+  attn.onmouseleave = hideTip;
+  // Residual norms: bars for the selected layer, lines for all layers.
+  const R = nview.residual_norm, n = R.length;
+  const lines = R.map((row, i) => ({ points: row.map((v, t) => [t, v]), color: "var(--accent)", opacity: 0.15 + 0.85 * i / (n - 1) }));
+  lines.push({ points: R[L + 1].map((v, t) => [t, v]), color: "var(--accent2)", label: `after layer ${L}` });
+  const chart = lineChart("", lines);
+  chart.querySelector("h2").remove();
+  chart.className = "";
+  for (const t of chart.querySelectorAll("text")) if (t.textContent.startsWith("step")) t.textContent = t.textContent.replace("step", "token");
+  $("n-resid").replaceChildren(chart);
+}
+
+function neuronDetail(L, c) {
+  const layer = nview.layers[L], col = layer.values.map((row, t) => [row[c], t]).sort((a, b) => b[0] - a[0]);
+  const box = $("n-neuron");
+  box.replaceChildren(el("h2", "", `Layer ${L} · neuron ${layer.neurons[c]} — tokens that fire it most`));
+  const table = el("table");
+  for (const [v, t] of col.slice(0, 8)) {
+    const tr = el("tr");
+    tr.append(el("td", "", `#${t}`), el("td", "", show(nview.tokens[t])), el("td", "p", v));
+    table.append(tr);
+  }
+  box.append(table);
+}
+
+$("n-run").addEventListener("click", runNeurons);
+$("n-layer").addEventListener("change", drawNeurons);
+$("n-head").addEventListener("change", drawNeurons);
+
+// =========================================================== training
+let trainingLoaded = false, tdata = null, timer = null;
+
+async function initTraining() {
+  trainingLoaded = true;
+  try {
+    const { runs, default: def } = await getJSON("/api/runs");
+    $("t-run").replaceChildren(...runs.map((r) => new Option(r, r, false, r === def)));
+    if (runs.length) await loadTraining();
+    else $("t-status").textContent = "no runs with metrics.jsonl found";
+  } catch (err) {
+    $("t-status").replaceChildren(el("span", "error", "Error: " + err.message));
+  }
+  schedule();
+}
+
+function schedule() {
+  clearInterval(timer);
+  if ($("t-auto").checked) timer = setInterval(() => { if (!$("page-training").hidden) loadTraining(); }, 30000);
+}
+
+async function loadTraining() {
+  const run = $("t-run").value;
+  $("t-status").textContent = "loading… (reading a new checkpoint can take a few seconds)";
+  try {
+    tdata = await getJSON("/api/training?run=" + encodeURIComponent(run));
+    const m = tdata.metrics, last = m.filter((r) => r.train_loss !== undefined).pop();
+    $("t-status").textContent = `${m.length} log rows · latest step ${last ? last.step : "—"} · updated ${new Date().toLocaleTimeString()}`;
+    drawCurves(m);
+    const snap = $("t-snap"), keep = snap.value;
+    snap.replaceChildren(...tdata.snapshots.map((s, i) => new Option(`step ${s.step} (${s.file})`, i)));
+    snap.value = keep && keep < tdata.snapshots.length ? keep : tdata.snapshots.length - 1;
+    drawWeights();
+  } catch (err) {
+    $("t-status").replaceChildren(el("span", "error", "Error: " + err.message));
+  }
+}
+
+function drawCurves(m) {
+  const series = (key) => m.filter((r) => r[key] !== undefined).map((r) => [r.step, r[key]]);
+  $("t-charts").replaceChildren(
+    lineChart("Loss", [{ points: series("train_loss"), color: "var(--accent)", label: "train", opacity: 0.7 },
+                       { points: series("val_loss"), color: "var(--accent2)", label: "val" }]),
+    lineChart("Learning rate", [{ points: series("lr"), color: "var(--accent)", label: "lr" }]),
+    lineChart("Gradient norm", [{ points: series("grad_norm"), color: "var(--accent)", label: "‖g‖" }], { log: true }),
+    lineChart("Throughput (tokens/s)", [{ points: series("tokens_per_sec"), color: "var(--accent)", label: "tok/s" }]),
+  );
+}
+
+function drawWeights() {
+  const table = $("t-weights");
+  table.replaceChildren();
+  const snaps = tdata.snapshots;
+  if (!snaps.length) { $("t-snapinfo").textContent = "no checkpoint read yet: in a live run a checkpoint is only read in the minute after the trainer saves it (so the read can never block its next save); keep this page open"; return; }
+  const i = +$("t-snap").value, s = snaps[i];
+  $("t-snapinfo").textContent = i === 0
+    ? "first checkpoint seen: no previous one to diff against yet — the next save will show what changed"
+    : `change measured against step ${snaps[i - 1].step}`;
+  const head = el("tr");
+  for (const [h, cls] of [["matrix", ""], ["shape", ""], ["‖W‖", "p"], ["mean |w|", "p"], ["‖ΔW‖/‖W‖", "p"]]) head.append(el("th", cls, h));
+  table.append(head);
+  const rels = Object.values(s.relative), maxRel = Math.max(...rels, 1e-12);
+  for (const [name, st] of Object.entries(s.stats)) {
+    const rel = s.relative[name];
+    const tr = el("tr", rel !== undefined ? "pick" : "");
+    const relCell = el("td", "p", rel === undefined ? "—" : rel.toExponential(2));
+    if (rel !== undefined) relCell.style.background = `rgba(230,100,30,${0.6 * rel / maxRel})`;
+    tr.append(el("td", "", name.replace(/\.weight$/, "")), el("td", "", st.shape.join("×")), el("td", "p", fmt(st.norm)), el("td", "p", fmt(st.mean_abs)), relCell);
+    if (rel !== undefined) tr.addEventListener("click", () => { table.querySelectorAll(".sel").forEach((n) => n.classList.remove("sel")); tr.classList.add("sel"); drawRows(s.step, name); });
+    table.append(tr);
+  }
+}
+
+async function drawRows(step, matrix) {
+  $("t-rowtitle").textContent = `Per-neuron change · ${matrix} @ step ${step}`;
+  try {
+    const { rows } = await getJSON(`/api/training/rows?run=${encodeURIComponent($("t-run").value)}&step=${step}&matrix=${encodeURIComponent(matrix)}`);
+    const cols = Math.ceil(Math.sqrt(rows.length)), n = Math.ceil(rows.length / cols);
+    const max = Math.max(...rows), min = Math.min(...rows), span = max - min || 1;
+    const canvas = $("t-rows");
+    const at = heatmap(canvas, n, cols, (r, c) => (r * cols + c < rows.length ? `rgba(230,100,30,${0.08 + 0.92 * (rows[r * cols + c] - min) / span})` : null), Math.max(2, Math.floor(420 / cols)));
+    canvas.onmousemove = (e) => { const p = at(e); const i = p && p[0] * cols + p[1]; if (!p || i >= rows.length) return hideTip(); showTip(e, `neuron (row) ${i}\n‖ΔW_row‖/‖W_row‖ ${rows[i]}`); };
+    canvas.onmouseleave = hideTip;
+    $("t-rownote").textContent = `${rows.length} output neurons, ${cols} per row; color scaled from min ${fmt(min)} (dim) to max ${fmt(max)} (bright).`;
+  } catch (err) {
+    $("t-rownote").replaceChildren(el("span", "error", "Error: " + err.message));
+  }
+}
+
+$("t-run").addEventListener("change", loadTraining);
+$("t-refresh").addEventListener("click", loadTraining);
+$("t-auto").addEventListener("change", schedule);
+$("t-snap").addEventListener("change", drawWeights);
+
+loadInfo().catch((err) => { $("intro").textContent = "Could not load model info: " + err.message; });
+</script>
+</body>
+</html>

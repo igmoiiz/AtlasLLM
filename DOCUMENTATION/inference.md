@@ -183,6 +183,48 @@ python -m scripts.chat \
     --checkpoint checkpoints/run_20260101-120000/last.pt
 ```
 
+Browser chat (stdlib HTTP server, no extra dependencies, CPU by default):
+
+```bash
+python -m scripts.web_chat --checkpoint checkpoints/atlasbase_v2/run_20260915-201403/best.pt
+# then open http://127.0.0.1:8000
+# options: --instruct --safety --device cpu|cuda|auto --host 127.0.0.1 --port 8000 --runs-root checkpoints
+```
+
+The page ([scripts/web_chat.html](../scripts/web_chat.html)) has three tabs:
+
+- **Chat** - streams tokens as they are sampled (Stop aborts the request and the
+  server stops at the next token), shows model/checkpoint facts, per-response
+  stats (prompt/generated tokens, time to first token, tokens/s, context used,
+  stop reason), the exact prompt fed to the model and its tokens, and for every
+  generated token its probability and the model's top-5 alternatives
+  (``InferenceEngine.steps``; raw softmax before temperature/top-k/top-p).
+  Each message is an independent prompt: the base model is a completion model,
+  ``--instruct`` wraps messages in the SFT template. With ``--safety`` the
+  response is filtered whole, so it does not stream and has no token view.
+- **Neurons** - one forward pass over a prompt (first 64 tokens): per layer the
+  48 most active MLP neurons as a tokens x neurons heatmap, the attention map of
+  any head, and residual-stream norms. Captured with forward hooks in
+  ``monitoring/inspection.py``; the model code is unchanged.
+- **Training** - read-only view of a run under ``--runs-root`` (default: the
+  newest ``atlasbase_v3`` run): curves from ``metrics.jsonl`` (auto-refresh
+  30 s), per-matrix weight norms, and ``||dW|| / ||W||`` per matrix and per
+  output neuron between successive checkpoints. This is checkpoint
+  granularity (``last.pt`` is rewritten every save interval), not per step.
+  Snapshots live in memory only; one previous ``model_state`` is kept to diff.
+
+Generation is serialized by a lock (one model). The server binds to localhost
+and has no authentication; do not expose it with ``--host 0.0.0.0``.
+
+**Reading a live run.** On Windows ``os.replace`` fails while any process has
+the target open, and the trainer saves with ``tmp.replace(last.pt)``. So the
+server reads checkpoints in one short ``read_bytes`` and parses from memory,
+and in a live run (``metrics.jsonl`` written in the last 30 minutes, longer than a validation pass) it only
+reads a checkpoint in the minute after it was saved, when the next save is a
+full interval away (``monitoring.inspection.safe_to_read``). Pointing
+``--checkpoint`` at a live run's ``last.pt`` therefore waits for the next save
+before starting.
+
 ## Design Decisions
 
 1. **Separate from training** - Inference loads checkpoints without importing
@@ -209,7 +251,9 @@ python -m scripts.chat \
 - Cached and non-cached generation produce identical tokens/text (same seed).
 - Long prompts are truncated to the newest ``context_length - max_new_tokens``
   tokens so generation always has room.
-- Tests in ``tests/test_generation.py``; full suite: 195 passed.
+- ``engine.steps`` samples exactly the tokens ``generate`` does (same seed).
+- Tests in ``tests/test_generation.py``; the browser UI in
+  ``tests/test_web_chat.py`` and ``tests/test_inspection.py``.
 
 ## Related documentation
 
@@ -218,3 +262,4 @@ python -m scripts.chat \
 - [architecture.md](architecture.md) - the model the engine runs
 - [tokenizer.md](tokenizer.md) - encode/decode used before and after generation
 - [scripts/chat.py](../scripts/chat.py) - the interactive chat CLI
+- [scripts/web_chat.py](../scripts/web_chat.py) - the browser chat / neurons / training UI

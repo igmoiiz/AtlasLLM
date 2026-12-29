@@ -6,13 +6,17 @@ The engine sequences the decoding loop
 
 over an :class:`AtlasLLM`. It optionally maintains a :class:`KVCache` so each
 step sees only the newest token instead of re-reading the whole prompt; both
-paths produce identical output (verified by test_generation). Generation is
+paths produce identical output (verified by test_generation). ``steps``
+runs the same loop and also reports the model's probabilities per token, for
+inspection UIs. Generation is
 model-pure: no training, checkpoint, or safety code lives here (AGENTS.md
 Rules 10-11).
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import torch
 import yaml
@@ -45,6 +49,22 @@ class Generation:
     prompt_tokens: int = 0
 
 
+@dataclass(frozen=True)
+class Step:
+    """One generated token, as yielded by :meth:`InferenceEngine.steps`.
+
+    ``prob`` and ``top`` come from the model's own next-token distribution,
+    softmax(logits) at temperature 1, *before* temperature / top-k / top-p /
+    the n-gram ban reshape it for sampling: they show what the model
+    believed, not the sampler's odds.
+    """
+
+    token_id: int
+    text: str  # new decoded text this token adds (may be "" mid-character or for <eos>)
+    prob: float
+    top: list[tuple[int, float]]  # the ``top_n`` most likely (id, prob), descending
+
+
 class InferenceEngine:
     def __init__(self, model: AtlasLLM, tokenizer: AtlasTokenizer, device: str | torch.device = "auto"):
         if tokenizer.vocab_size > model.config.vocab_size:
@@ -75,7 +95,7 @@ class InferenceEngine:
         """Complete ``prompt`` into a :class:`Generation`."""
         input_ids = self._prepare(prompt, max_new_tokens)
         ids = input_ids[0].tolist()
-        for token in self._iter_tokens(
+        for token, _ in self._iter_tokens(
             input_ids, max_new_tokens, temperature, top_k, top_p, seed, eos,
             stop_sequences, use_cache, no_repeat_ngram_size,
         ):
@@ -104,7 +124,7 @@ class InferenceEngine:
         input_ids = self._prepare(prompt, max_new_tokens)
         cumulative = input_ids[0].tolist()
         emitted = ""
-        for token in self._iter_tokens(
+        for token, _ in self._iter_tokens(
             input_ids, max_new_tokens, temperature, top_k, top_p, seed, eos,
             stop_sequences, use_cache, no_repeat_ngram_size,
         ):
@@ -114,10 +134,65 @@ class InferenceEngine:
             emitted = full
             yield chunk
 
+    def steps(
+        self,
+        prompt: str,
+        max_new_tokens: int = 64,
+        temperature: float = 1.0,
+        top_k: int | None = None,
+        top_p: float | None = None,
+        seed: int | None = None,
+        eos: bool = True,
+        stop_sequences: tuple[str, ...] = (),
+        use_cache: bool = True,
+        no_repeat_ngram_size: int = 0,
+        top_n: int = 5,
+    ) -> Iterator[Step]:
+        """Same decoding loop as :meth:`stream`, yielding a :class:`Step` per token.
+
+        Unlike ``stream`` the text is only the completion (the prompt is not
+        echoed), and each step carries the model's probabilities for
+        inspection. Sampling is identical: same seed, same tokens.
+        """
+        input_ids = self._prepare(prompt, max_new_tokens)
+        cumulative = input_ids[0].tolist()
+        emitted = self.tokenizer.decode(cumulative)
+        for token, logits in self._iter_tokens(
+            input_ids, max_new_tokens, temperature, top_k, top_p, seed, eos,
+            stop_sequences, use_cache, no_repeat_ngram_size,
+        ):
+            probs = torch.softmax(logits.float(), dim=-1)
+            top = torch.topk(probs, min(top_n, probs.numel()))
+            cumulative.append(token)
+            full = self.tokenizer.decode(cumulative)
+            # Text already shown cannot be retracted; if decoding rewrote the
+            # tail (e.g. a byte sequence resolving), emit from the first change.
+            same = next((i for i, (a, b) in enumerate(zip(full, emitted)) if a != b), min(len(full), len(emitted)))
+            text = full[same:]
+            emitted = full
+            yield Step(
+                token_id=token,
+                text=text,
+                prob=probs[token].item(),
+                top=list(zip(top.indices.tolist(), top.values.tolist())),
+            )
+
+    def prompt_ids(self, prompt: str, max_new_tokens: int) -> list[int]:
+        """Token ids the model actually sees for ``prompt``.
+
+        Make room for the requested generation by keeping the newest tokens;
+        the oldest are dropped so the window never exceeds context_length.
+        """
+        ids = self.tokenizer.encode(prompt)
+        if not ids:
+            raise ValueError("prompt must be non-empty")
+        keep = max(1, self.model.config.context_length - max_new_tokens)
+        return ids[-keep:]
+
     @classmethod
     def from_checkpoint(
         cls,
-        checkpoint_path: str | Path,
+        checkpoint_path: str | Path | BinaryIO,
         config: ModelConfig | dict | str | Path | None = None,
         tokenizer: AtlasTokenizer | None = None,
         device: str | torch.device = "auto",
@@ -182,19 +257,12 @@ class InferenceEngine:
         return AtlasTokenizer.from_pretrained(tokenizer_path)
 
     def _prepare(self, prompt: str, max_new_tokens: int) -> torch.Tensor:
-        ids = self.tokenizer.encode(prompt)
-        if not ids:
-            raise ValueError("prompt must be non-empty")
-        # Make room for the requested generation by keeping the newest tokens;
-        # the oldest are dropped so the window never exceeds context_length.
-        keep = self.model.config.context_length - max_new_tokens
-        if keep < 1:
-            keep = 1
-        if len(ids) > keep:
-            ids = ids[-keep:]
+        ids = self.prompt_ids(prompt, max_new_tokens)
         return torch.tensor([ids], dtype=torch.long, device=self.device)
 
     def _iter_tokens(self, input_ids, max_new_tokens, temperature, top_k, top_p, seed, eos, stop_sequences, use_cache, no_repeat_ngram_size=0):
+        """Yield ``(token_id, logits [V])`` per step: the id sampled and the raw
+        logits it was sampled from (callers that only need ids ignore them)."""
         model, ctx, tok = self.model, self.model.config.context_length, self.tokenizer
         prefix_len = input_ids.size(1)
         budget = min(max_new_tokens, ctx - prefix_len)
@@ -208,6 +276,7 @@ class InferenceEngine:
         sequence = input_ids
         cache = KVCache(model.config.n_layers) if use_cache else None
         pending = None
+        pending_logits = None
         if use_cache:
             with torch.no_grad():
                 logits, pairs = model(sequence, past_key_values=cache.pairs())
@@ -215,6 +284,7 @@ class InferenceEngine:
             # The prefill logits already predict the token right after the
             # prompt, so it is sampled here instead of re-feeding the last
             # prompt token (which would duplicate it in the cache).
+            pending_logits = logits[0, -1]
             pending = sample_next_token(
                 logits[:, -1, :], temperature, top_k, top_p, rng,
                 no_repeat_ngram_size=no_repeat_ngram_size, recent_ids=sequence,
@@ -223,17 +293,19 @@ class InferenceEngine:
         for _ in range(budget):
             with torch.no_grad():
                 if pending is not None:
-                    next_token = pending
+                    next_token, step_logits = pending, pending_logits
                     pending = None
                 elif use_cache:
                     logits, pairs = model(sequence[:, -1:], past_key_values=cache.pairs())
                     cache.update(pairs)
+                    step_logits = logits[0, -1]
                     next_token = sample_next_token(
                         logits[:, -1, :], temperature, top_k, top_p, rng,
                         no_repeat_ngram_size=no_repeat_ngram_size, recent_ids=sequence,
                     )
                 else:
                     logits = model(sequence)
+                    step_logits = logits[0, -1]
                     next_token = sample_next_token(
                         logits[:, -1, :], temperature, top_k, top_p, rng,
                         no_repeat_ngram_size=no_repeat_ngram_size, recent_ids=sequence,
@@ -241,12 +313,12 @@ class InferenceEngine:
             sequence = torch.cat((sequence, next_token.unsqueeze(0)), dim=-1)
             decoded = tok.decode(sequence[0].tolist())
             if eos and next_token.item() == tok.eos_id:
-                yield next_token.item()
+                yield next_token.item(), step_logits
                 return
             if stop_sequences and any(decoded.endswith(seq) for seq in stop_sequences):
-                yield next_token.item()
+                yield next_token.item(), step_logits
                 return
-            yield next_token.item()
+            yield next_token.item(), step_logits
 
     def _finish_reason(self, ids: list[int], eos: bool, stop_sequences: tuple[str, ...]) -> str:
         if eos and ids[-1] == self.tokenizer.eos_id:

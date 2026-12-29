@@ -114,7 +114,13 @@ Override the total step count with `--steps N`. See [training.md](DOCUMENTATION/
 python -m scripts.chat --checkpoint checkpoints/run_20260101-120000/last.pt
 ```
 
-The config, tokenizer, and model are reconstructed from the checkpoint automatically, so `--config` is only required for checkpoints saved before the checkpoint carried its config. One-shot completion also works:
+Or in the browser (chat with streaming and per-token probabilities, a neuron/attention inspector, and live training curves), on CPU by default:
+
+```bash
+python -m scripts.web_chat --checkpoint checkpoints/run_20260101-120000/last.pt   # http://127.0.0.1:8000
+```
+
+See [inference.md](DOCUMENTATION/inference.md#cli-usage). The config, tokenizer, and model are reconstructed from the checkpoint automatically, so `--config` is only required for checkpoints saved before the checkpoint carried its config. One-shot completion also works:
 
 ```bash
 python -m inference.generate \

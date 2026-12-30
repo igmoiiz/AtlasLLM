@@ -1812,7 +1812,24 @@ adversarial tests
 reports
 ```
 
-## Milestone 12 — Release
+## Milestone 12 — Reasoning
+
+Teach a narrow, verifiable reasoning skill (e.g. multi-digit arithmetic, small
+logic puzzles) by having the model write intermediate steps as tokens inside
+`<think>…</think>` before its answer. General reasoning is out of reach at this
+scale; the goal is a measured gain on one checkable task.
+
+Deliverables:
+
+```text
+<think> / </think> special tokens
+synthetic problem generator with step-by-step solutions and an answer checker
+reasoning SFT run (existing SFT pipeline, new data)
+GRPO loop: sample several solutions, reward by the checker, KL to the SFT model
+evaluation: accuracy with thinking vs. direct answer, on held-out problems
+```
+
+## Milestone 13 — Release
 
 Deliverables:
 

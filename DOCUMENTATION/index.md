@@ -54,7 +54,8 @@ data -> tokenizer -> dataset -> model -> training -> evaluation -> inference -> 
 | 10 | Safety guardrails (input/output filters, policy) | Done, tested, opt-in |
 | 11 | Automated harness (probe suites, scoring, gate) | Done, tested, measured |
 | 12 | Monitoring (device/VRAM introspection, step benchmark) | Done, tested, measured |
-| 13 | Release (v1.0) | Planned |
+| 13 | Reasoning (`<think>` traces, SFT + GRPO on a verifiable task) | Planned |
+| 14 | Release (v1.0) | Planned |
 
 **Quality gates currently passing:** 237 unit tests in `tests/`, `ruff check .` clean, end-to-end training verified with checkpoint save and resume. CI runs the same lint and test suite on Python 3.11 and 3.12 (CPU-only Ubuntu; CUDA-only checks are skipped there).
 

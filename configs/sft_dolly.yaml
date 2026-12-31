@@ -35,7 +35,7 @@ tokenizer:
 training:
   # Set to the AtlasBase-v3 checkpoint once pretraining finishes; train.py
   # fails with a clear FileNotFoundError until it exists.
-  init_from: "checkpoints/atlasbase_v3/REPLACE_WITH_RUN/best.pt"
+  init_from: "checkpoints/atlasbase_v3/run_20261231-183615/best.pt"
   batch_size: 8
   # About 1/6 of the pretraining peak: SFT adapts the format, it should not
   # overwrite what pretraining learned.

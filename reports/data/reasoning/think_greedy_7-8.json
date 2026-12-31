@@ -1,0 +1,53 @@
+{
+  "checkpoint": "checkpoints/reasoning_think/run_20261231-231146/best.pt",
+  "temperature": 0.0,
+  "digits": [
+    7,
+    8
+  ],
+  "n": 100,
+  "accuracy": 0.0,
+  "truncated": 0,
+  "by_digits": {
+    "7": {
+      "n": 20,
+      "accuracy": 0.0
+    },
+    "8": {
+      "n": 80,
+      "accuracy": 0.0
+    }
+  },
+  "samples": [
+    {
+      "a": 95949219,
+      "b": 2809813,
+      "completion": "<think>\n9 + 3 + 0 = 12, write 2 carry 1\n9 + 1 + 1 = 11, write 1 carry 1\n4 + 8 + 1 = 13, write 3 carry 1\n9 + 9 + 1 = 19, write 9 carry 1\n5 + 0 + 1 = 6, write 6 carry 0\n9 + 2 + 0 = 11, write 1 carry 1\nwrite 1\ndigits: 2 1 3 9 6 1 1\n</think>\nAnswer: 1 1 6 9 3 1 2",
+      "correct": false
+    },
+    {
+      "a": 1466061,
+      "b": 3788267,
+      "completion": "<think>\n1 + 7 + 0 = 8, write 8 carry 0\n0 + 6 + 0 = 6, write 6 carry 0\n6 + 2 + 0 = 8, write 8 carry 0\n6 + 8 + 0 = 14, write 4 carry 1\n4 + 8 + 1 = 13, write 3 carry 1\n1 + 3 + 1 = 5, write 5 carry 0\ndigits: 8 6 8 4 3 5\n</think>\nAnswer: 5 3 4 8 6 8",
+      "correct": false
+    },
+    {
+      "a": 7498520,
+      "b": 33574841,
+      "completion": "<think>\n0 + 1 + 0 = 1, write 1 carry 0\n5 + 4 + 0 = 9, write 9 carry 0\n8 + 4 + 0 = 12, write 2 carry 1\n9 + 7 + 1 = 17, write 7 carry 1\n4 + 5 + 1 = 10, write 0 carry 1\n7 + 3 + 1 = 11, write 1 carry 1\nwrite 1\ndigits: 1 9 2 7 0 1 1\n</think>\nAnswer: 1 1 0 7 2 9 1",
+      "correct": false
+    },
+    {
+      "a": 60970143,
+      "b": 5392595,
+      "completion": "<think>\n4 + 5 + 0 = 9, write 9 carry 0\n0 + 9 + 0 = 9, write 9 carry 0\n7 + 5 + 0 = 12, write 2 carry 1\n9 + 2 + 1 = 12, write 2 carry 1\n0 + 9 + 1 = 10, write 0 carry 1\n6 + 3 + 1 = 10, write 0 carry 1\nwrite 1\ndigits: 9 9 2 2 0 0 1\n</think>\nAnswer: 1 0 0 2 2 9 9",
+      "correct": false
+    },
+    {
+      "a": 8636151,
+      "b": 8451102,
+      "completion": "<think>\n1 + 2 + 0 = 3, write 3 carry 0\n1 + 0 + 0 = 1, write 1 carry 0\n6 + 1 + 0 = 7, write 7 carry 0\n3 + 1 + 0 = 4, write 4 carry 0\n6 + 5 + 0 = 11, write 1 carry 1\n8 + 8 + 1 = 17, write 7 carry 1\nwrite 1\ndigits: 3 1 7 4 1 7 1\n</think>\nAnswer: 1 7 1 4 7 1 3",
+      "correct": false
+    }
+  ]
+}

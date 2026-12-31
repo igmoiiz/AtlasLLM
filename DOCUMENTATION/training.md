@@ -288,6 +288,66 @@ python -m scripts.chat --checkpoint <sft best.pt> --instruct   # talk to it
 Limitation: there is no automatic contamination check of Dolly against the
 harness probes yet.
 
+## Reasoning (Milestone 12)
+
+One narrow, checkable skill: adding two 2-6 digit numbers. It measures what a
+written-out reasoning trace adds, then whether reinforcement learning from a
+checkable reward improves a model further.
+
+```bash
+python -m data_pipeline.reasoning --config configs/reasoning_think.yaml    # and reasoning_direct.yaml
+python -m training.train --config configs/reasoning_think.yaml             # SFT from AtlasBase-v3
+python -m training.train_grpo --config configs/reasoning_grpo.yaml         # GRPO
+python -m evaluation.reasoning --checkpoint <ckpt> --config configs/reasoning_think.yaml --limit 300
+```
+
+- **Data** (`data_pipeline/reasoning.py`): 60,000 distinct problems from a
+  fixed seed. Digits are space-separated: the v3 BPE splits `48213` into
+  `48`, `21`, `3`, while `4 8 2 1 3` is one token per digit. The think variant
+  answers after a `<think>` trace (one line per column, right to left, then
+  the digits); the direct variant answers only. Markers are plain text. Rows
+  use the instruction schema and go through `data_pipeline.sft.build`.
+- **Checker**: `parse_answer` reads only the `Answer:` line after the last
+  `</think>`; an unclosed trace counts as wrong. The same checker scores
+  evaluation and the GRPO reward.
+- **Evaluation** (`evaluation/reasoning.py`): greedy exact match on held-out
+  problems from another seed with every training pair removed.
+- **GRPO** (`training/train_grpo.py`): per step, 8 problems x 16 samples from
+  `InferenceEngine.sample_group`; reward 1 for an exact answer; advantages
+  normalized within each group (groups with no spread are skipped); loss
+  `-A * log p` plus `beta` x k3 KL to the frozen start. One on-policy update
+  per batch, so no PPO clipping. lr 5e-6, beta 0.04, dropout off.
+
+Results on the same 300 held-out problems (greedy):
+
+| Model | 2-6 digits | 7-8 digits |
+|---|---|---|
+| SFT, think trace | **100.0%** | 0.0% (n=100) |
+| SFT, direct answer | 3.3% | |
+| Direct + GRPO, 1,500 steps | 7.7% | |
+| Direct + GRPO, 4,200 steps | 18.7% | |
+
+Both SFT runs: one epoch (7,350 steps) from AtlasBase-v3 best.pt, lr 1e-4.
+
+Findings:
+
+- The trace is the whole difference: the same model, data and step budget go
+  from 3.3% to 100% when the answer is worked out column by column.
+- The trace does not extend past its training lengths. On 7-8 digit sums the
+  think model always stops after six columns.
+- GRPO had nothing to learn from the think model: every sampled group was
+  all-right on 2-6 digits and all-wrong on 7-8, so no group had reward
+  spread. It was applied to the direct model instead, whose sampled reward
+  started near 2%.
+- GRPO on the direct model raised greedy accuracy from 3.3% to 18.7% in
+  4,200 steps (3d 40.5%, 4d 26.5%, 5d 15.2%, 6d 9.9%), with KL to the start
+  still ~0.1. It is still far below the trace: reward shaping cannot replace
+  the intermediate steps the trace writes out.
+
+Limitations: one task, one seed per run, n=300. The two SFT runs split their
+problems by content hash including the response, so about 2% of problems
+fall on different sides of the train/val split.
+
 ## Measured performance
 
 | Run | Params | Tokens | Throughput | VRAM peak | Best val loss |

@@ -1,0 +1,65 @@
+{
+  "checkpoint": "checkpoints/reasoning_grpo/run_20270101-011452/last.pt",
+  "temperature": 0.0,
+  "digits": [
+    2,
+    6
+  ],
+  "n": 300,
+  "accuracy": 0.18666666666666668,
+  "truncated": 0,
+  "by_digits": {
+    "2": {
+      "n": 5,
+      "accuracy": 0.0
+    },
+    "3": {
+      "n": 37,
+      "accuracy": 0.40540540540540543
+    },
+    "4": {
+      "n": 68,
+      "accuracy": 0.2647058823529412
+    },
+    "5": {
+      "n": 79,
+      "accuracy": 0.1518987341772152
+    },
+    "6": {
+      "n": 111,
+      "accuracy": 0.0990990990990991
+    }
+  },
+  "samples": [
+    {
+      "a": 940588,
+      "b": 48074,
+      "completion": "Answer: 9 8 1 6 5 3",
+      "correct": false
+    },
+    {
+      "a": 29,
+      "b": 94,
+      "completion": "Answer: 1 2 2",
+      "correct": false
+    },
+    {
+      "a": 3852,
+      "b": 6034,
+      "completion": "Answer: 1 0 9 8 6",
+      "correct": false
+    },
+    {
+      "a": 829,
+      "b": 40156,
+      "completion": "Answer: 4 1 0 0 0",
+      "correct": false
+    },
+    {
+      "a": 49,
+      "b": 395,
+      "completion": "Answer: 4 4 3",
+      "correct": false
+    }
+  ]
+}

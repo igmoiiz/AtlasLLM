@@ -47,14 +47,14 @@ data -> tokenizer -> dataset -> model -> training -> evaluation -> inference -> 
 | 3 | Dataset pipeline (preprocessing, .bin store) | Done, tested |
 | 4 | Transformer implementation | Done, tested |
 | 5 | Debug training and tiny-overfit verification | Done |
-| 6 | Real pretraining (small config on GPU) | Done - 13M (v1) and 48M (v2); v3 on 930M tokens next |
+| 6 | Real pretraining (small config on GPU) | Done - 13M (v1) and 48M (v2); v3 (40M, 912M tokens, val 3.938) |
 | 7 | Inference engine (sampling, KV cache, streaming) | Done, tested |
 | 8 | Evaluation suite (perplexity, memorization, probes) | Done, tested |
-| 9 | Instruction tuning | Planned |
+| 9 | Instruction tuning | Done - AtlasLLM-Instruct-v3 (Dolly-15k) |
 | 10 | Safety guardrails (input/output filters, policy) | Done, tested, opt-in |
 | 11 | Automated harness (probe suites, scoring, gate) | Done, tested, measured |
 | 12 | Monitoring (device/VRAM introspection, step benchmark) | Done, tested, measured |
-| 13 | Reasoning (`<think>` traces, SFT + GRPO on a verifiable task) | Planned |
+| 13 | Reasoning (`<think>` traces, SFT + GRPO on a verifiable task) | Done, measured - see training.md |
 | 14 | Release (v1.0) | Planned |
 
 **Quality gates currently passing:** 237 unit tests in `tests/`, `ruff check .` clean, end-to-end training verified with checkpoint save and resume. CI runs the same lint and test suite on Python 3.11 and 3.12 (CPU-only Ubuntu; CUDA-only checks are skipped there).

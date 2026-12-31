@@ -30,9 +30,9 @@ model:
   positional: rope
 
 training:
-  init_from: "checkpoints/reasoning_direct/REPLACE_WITH_RUN/best.pt"
-  group_size: 8
-  prompts_per_step: 16
+  init_from: "checkpoints/reasoning_direct/run_20270101-001051/best.pt"
+  group_size: 16
+  prompts_per_step: 8
   max_new_tokens: 24
   temperature: 1.0
   learning_rate: 5.0e-6
@@ -40,7 +40,7 @@ training:
   weight_decay_scope: matrices
   beta: 0.04
   grad_clip: 1.0
-  max_steps: 1500
+  max_steps: 4200
   seed: 42
 
 data:

@@ -1,0 +1,65 @@
+{
+  "checkpoint": "checkpoints/reasoning_think/run_20261231-231146/best.pt",
+  "temperature": 0.0,
+  "digits": [
+    2,
+    6
+  ],
+  "n": 300,
+  "accuracy": 1.0,
+  "truncated": 0,
+  "by_digits": {
+    "2": {
+      "n": 5,
+      "accuracy": 1.0
+    },
+    "3": {
+      "n": 37,
+      "accuracy": 1.0
+    },
+    "4": {
+      "n": 68,
+      "accuracy": 1.0
+    },
+    "5": {
+      "n": 79,
+      "accuracy": 1.0
+    },
+    "6": {
+      "n": 111,
+      "accuracy": 1.0
+    }
+  },
+  "samples": [
+    {
+      "a": 940588,
+      "b": 48074,
+      "completion": "<think>\n8 + 4 + 0 = 12, write 2 carry 1\n8 + 7 + 1 = 16, write 6 carry 1\n5 + 0 + 1 = 6, write 6 carry 0\n0 + 8 + 0 = 8, write 8 carry 0\n4 + 4 + 0 = 8, write 8 carry 0\n9 + 0 + 0 = 9, write 9 carry 0\ndigits: 2 6 6 8 8 9\n</think>\nAnswer: 9 8 8 6 6 2",
+      "correct": true
+    },
+    {
+      "a": 29,
+      "b": 94,
+      "completion": "<think>\n9 + 4 + 0 = 13, write 3 carry 1\n2 + 9 + 1 = 12, write 2 carry 1\nwrite 1\ndigits: 3 2 1\n</think>\nAnswer: 1 2 3",
+      "correct": true
+    },
+    {
+      "a": 3852,
+      "b": 6034,
+      "completion": "<think>\n2 + 4 + 0 = 6, write 6 carry 0\n5 + 3 + 0 = 8, write 8 carry 0\n8 + 0 + 0 = 8, write 8 carry 0\n3 + 6 + 0 = 9, write 9 carry 0\ndigits: 6 8 8 9\n</think>\nAnswer: 9 8 8 6",
+      "correct": true
+    },
+    {
+      "a": 829,
+      "b": 40156,
+      "completion": "<think>\n9 + 6 + 0 = 15, write 5 carry 1\n2 + 5 + 1 = 8, write 8 carry 0\n8 + 1 + 0 = 9, write 9 carry 0\n0 + 0 + 0 = 0, write 0 carry 0\n0 + 4 + 0 = 4, write 4 carry 0\ndigits: 5 8 9 0 4\n</think>\nAnswer: 4 0 9 8 5",
+      "correct": true
+    },
+    {
+      "a": 49,
+      "b": 395,
+      "completion": "<think>\n9 + 5 + 0 = 14, write 4 carry 1\n4 + 9 + 1 = 14, write 4 carry 1\n0 + 3 + 1 = 4, write 4 carry 0\ndigits: 4 4 4\n</think>\nAnswer: 4 4 4",
+      "correct": true
+    }
+  ]
+}

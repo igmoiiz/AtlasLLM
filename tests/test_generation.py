@@ -367,3 +367,22 @@ def test_engine_rejects_tokenizer_larger_than_model():
     except ValueError:
         return
     raise AssertionError("mismatched vocab must raise ValueError")
+
+
+def test_sample_group_greedy_rows_match_single_generation():
+    eng = make_engine()
+    single = eng.generate("hello there", max_new_tokens=10, temperature=0.0)
+    expected = single.token_ids[single.prompt_tokens:]
+    rows = eng.sample_group("hello there", n=3, max_new_tokens=10, temperature=0.0)
+    assert rows == [expected] * 3
+
+
+def test_sample_group_rows_stop_at_eos():
+    tok = make_tokenizer()
+
+    class _CachedConstant(_ConstantModel):
+        def forward(self, input_ids, past_key_values=None):
+            return super().forward(input_ids), [(None, None)]
+
+    eng = InferenceEngine(_CachedConstant(tok.vocab_size, favourite=tok.eos_id), tok, DEVICE)
+    assert eng.sample_group("hello", n=4, max_new_tokens=8, temperature=0.0) == [[tok.eos_id]] * 4

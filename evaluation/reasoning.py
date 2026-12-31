@@ -56,14 +56,19 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="Score only the first N problems")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--max-tokens", type=int, default=160)
+    parser.add_argument("--digits", type=int, nargs=2, metavar=("MIN", "MAX"), default=None,
+                        help="Override the operand digit range (e.g. 7 8 to test longer numbers than trained)")
     parser.add_argument("--device", default="auto")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
 
     config = yaml.safe_load(Path(args.config).read_text(encoding="utf-8"))
+    if args.digits:
+        config["reasoning"].update(min_digits=args.digits[0], max_digits=args.digits[1])
     pairs = held_out_problems(config)[: args.limit]
     engine = InferenceEngine.from_checkpoint(args.checkpoint, device=args.device)
     result = {"checkpoint": args.checkpoint, "temperature": args.temperature,
+              "digits": [config["reasoning"]["min_digits"], config["reasoning"]["max_digits"]],
               **evaluate(engine, pairs, args.max_tokens, args.temperature)}
     print(f"accuracy {result['accuracy']:.1%} on {result['n']} problems "
           f"(truncated {result['truncated']}, T={args.temperature})")

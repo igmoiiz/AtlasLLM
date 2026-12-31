@@ -177,6 +177,40 @@ class InferenceEngine:
                 top=list(zip(top.indices.tolist(), top.values.tolist())),
             )
 
+    @torch.no_grad()
+    def sample_group(self, prompt: str, n: int, max_new_tokens: int, temperature: float = 1.0,
+                     seed: int | None = None) -> list[list[int]]:
+        """Sample ``n`` completions of one prompt in a single batch (for GRPO).
+
+        All rows share the prompt, so no padding is needed: the prompt is
+        prefilled once as a [n, T] batch and each step samples one token per
+        row. A row stops after its ``<eos>`` (kept in its ids); finished rows
+        keep feeding ``<eos>`` so the batch stays rectangular. Returns the
+        completion ids only, one list per row.
+        """
+        if n < 1:
+            raise ValueError(f"n must be >= 1, got {n}")
+        model, eos_id = self.model, self.tokenizer.eos_id
+        prompt_ids = self.prompt_ids(prompt, max_new_tokens)
+        budget = min(max_new_tokens, model.config.context_length - len(prompt_ids))
+        rng = torch.Generator(device=self.device).manual_seed(seed) if seed is not None else None
+        cache = KVCache(model.config.n_layers)
+        x = torch.tensor([prompt_ids] * n, dtype=torch.long, device=self.device)  # [n, T]
+        rows: list[list[int]] = [[] for _ in range(n)]
+        done = torch.zeros(n, dtype=torch.bool, device=self.device)
+        for _ in range(budget):
+            logits, pairs = model(x, past_key_values=cache.pairs())
+            cache.update(pairs)
+            token = sample_next_token(logits[:, -1, :], temperature, rng=rng)  # [n]
+            token = torch.where(done, torch.full_like(token, eos_id), token)
+            for i in (~done).nonzero().flatten().tolist():
+                rows[i].append(token[i].item())
+            done |= token == eos_id
+            if done.all():
+                break
+            x = token.unsqueeze(1)  # [n, 1]: only the new token goes through the cache
+        return rows
+
     def prompt_ids(self, prompt: str, max_new_tokens: int) -> list[int]:
         """Token ids the model actually sees for ``prompt``.
 

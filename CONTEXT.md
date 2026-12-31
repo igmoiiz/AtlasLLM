@@ -1822,7 +1822,7 @@ scale; the goal is a measured gain on one checkable task.
 Deliverables:
 
 ```text
-<think> / </think> special tokens
+plain-text <think> / </think> markers (the vocabulary is fixed after pretraining)
 synthetic problem generator with step-by-step solutions and an answer checker
 reasoning SFT run (existing SFT pipeline, new data)
 GRPO loop: sample several solutions, reward by the checker, KL to the SFT model

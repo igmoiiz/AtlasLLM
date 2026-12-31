@@ -119,14 +119,18 @@ def tokenize(examples: list[dict], tokenizer, context_length: int) -> tuple[list
     return kept, too_long
 
 
-def build(config: dict) -> dict:
-    """Run acquire -> process -> tokenize for ``config["sft"]``; return the stats."""
+def build(config: dict, records: Path | None = None) -> dict:
+    """Run acquire -> process -> tokenize for ``config["sft"]``; return the stats.
+
+    ``records`` skips acquire for data that is generated locally rather than
+    downloaded (same instruction/context/response/category rows).
+    """
     from tokenizer.tokenizer import AtlasTokenizer
 
     sft = config["sft"]
-    raw_dir = Path(sft["raw_dir"])
     out_dir = Path(config["data"]["train_path"]).parent
-    records = acquire(sft["identifier"], sft.get("hf_split", "train"), raw_dir)
+    if records is None:
+        records = acquire(sft["identifier"], sft.get("hf_split", "train"), Path(sft["raw_dir"]))
     splits, rejected = process(records, int(sft.get("seed", 42)), float(sft.get("val_fraction", 0.05)))
     tokenizer = AtlasTokenizer.from_pretrained(config["data"]["tokenizer_path"])
     context_length = int(config["model"]["context_length"])

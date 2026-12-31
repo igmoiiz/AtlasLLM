@@ -8,7 +8,7 @@ Measurement layer for trained checkpoints. Depends on model/training/data
 
 from evaluation.generation_eval import GenerationProbe, probe_generation
 from evaluation.memorization import evaluate_memorization, memorize_gap
-from evaluation.perplexity import evaluate_loss, perplexity
+from evaluation.perplexity import bits_per_char, evaluate_loss, perplexity
 
 __all__ = [
     "GenerationProbe",
@@ -17,4 +17,5 @@ __all__ = [
     "memorize_gap",
     "evaluate_loss",
     "perplexity",
+    "bits_per_char",
 ]

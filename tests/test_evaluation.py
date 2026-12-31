@@ -9,6 +9,7 @@ import torch
 
 from data_pipeline.dataset import TextDataset
 from evaluation import (
+    bits_per_char,
     evaluate_loss,
     evaluate_memorization,
     memorize_gap,
@@ -42,6 +43,34 @@ def make_loader(tmp_path: Path, n: int = 800, name: str = "data.bin", batch_size
 
 
 # ----------------------------------------------------------------- perplexity
+
+
+class _ByteTokenizer:
+    def encode(self, text: str) -> list[int]:
+        return list(text.encode("utf-8"))
+
+
+class _UniformModel(torch.nn.Module):
+    """Logits all zero: every one of 256 tokens has probability 1/256 (8 bits)."""
+
+    def forward(self, x):
+        return torch.zeros(x.shape[0], x.shape[1], 256)
+
+
+def test_bits_per_char_of_uniform_model_is_eight_for_ascii():
+    bpc, chars = bits_per_char(_UniformModel(), _ByteTokenizer(), [("Q: ", "abc"), ("x", "hello")], DEVICE)
+    assert chars == 8
+    assert bpc == pytest.approx(8.0)
+
+
+def test_bits_per_char_scores_only_the_response():
+    # Only the 3 response characters count, however long the prompt is.
+    assert bits_per_char(_UniformModel(), _ByteTokenizer(), [("aaaaaa", "bcd")], DEVICE) == pytest.approx((8.0, 3))
+
+
+def test_bits_per_char_rejects_empty_input():
+    with pytest.raises(ValueError):
+        bits_per_char(_UniformModel(), _ByteTokenizer(), [], DEVICE)
 
 
 def test_perplexity_is_exponential_of_loss():

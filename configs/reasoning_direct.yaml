@@ -1,0 +1,72 @@
+# Milestone 12 - reasoning SFT (direct answers) on synthetic multi-digit addition
+#
+#   python -m data_pipeline.reasoning --config configs/reasoning_direct.yaml
+#   python -m training.train --config configs/reasoning_direct.yaml
+#
+# reasoning_think.yaml and reasoning_direct.yaml share the seed, problems and
+# step budget; only the response differs (worked column trace vs answer only),
+# so the accuracy gap measures what thinking adds. Starts from AtlasBase-v3.
+
+reasoning:
+  think: false
+  seed: 1234
+  count: 60000
+  min_digits: 2
+  max_digits: 6
+  # Evaluation problems: different seed, any training pair removed.
+  test_seed: 99
+  test_count: 1000
+
+sft:
+  identifier: "synthetic/addition-direct"
+  raw_dir: "data/raw/reasoning_direct"
+  seed: 42
+  val_fraction: 0.02
+
+model:
+  vocab_size: 16000
+  context_length: 512
+  d_model: 512
+  n_layers: 10
+  n_heads: 8
+  d_ff: 2048
+  dropout: 0.1
+  bias: false
+  init: scaled
+  tie_embeddings: true
+  positional: rope
+
+tokenizer:
+  vocab_size: 16000
+
+training:
+  init_from: "checkpoints/atlasbase_v3/run_20261231-183615/best.pt"
+  batch_size: 8
+  learning_rate: 1.0e-4
+  weight_decay: 0.1
+  weight_decay_scope: matrices
+  # One epoch: 58,800 train examples / 8 (stats.json).
+  max_steps: 7350
+  warmup_steps: 100
+  schedule: cosine
+  grad_clip: 1.0
+  seed: 42
+
+data:
+  format: sft
+  train_path: "data/processed/reasoning_direct/train.jsonl"
+  val_path: "data/processed/reasoning_direct/val.jsonl"
+  tokenizer_path: "tokenizer/model/atlasbase_v3"
+
+checkpoint:
+  dir: "checkpoints/reasoning_direct"
+  save_every: 500
+
+logging:
+  log_every: 50
+  val_every: 500
+  max_val_batches: 150
+  tensorboard: true
+
+device: "auto"
+dtype: "float32"

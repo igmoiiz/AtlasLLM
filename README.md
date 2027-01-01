@@ -8,7 +8,18 @@ A small dense decoder-only Transformer language model, built from scratch on one
 
 A language model is a program that reads text and predicts the next word. Give it "The cat sat on the", and it predicts "mat". Train it on enough text and it learns grammar, facts, and style. This project builds one such program from the basic building blocks, so that every layer is visible and explainable. It is a teaching project and a baseline for larger work (see [AtlasMoE](#relationship)).
 
-The 13M small model reads about 26,000 tokens per second during training and uses roughly 0.2 GB of the 8 GB on the GPU. The 48M pretraining model reads about 9,000 tokens per second and peaks at about 2.1 GB, still leaving most of the hardware free. Measured numbers are in [DOCUMENTATION/hardware.md](DOCUMENTATION/hardware.md).
+The 13M small model reads about 26,000 tokens per second during training and uses roughly 0.2 GB of the 8 GB on the GPU. The 48M pretraining model reads about 9,000 tokens per second and peaks at about 2.1 GB, still leaving most of the hardware free. The released 40M AtlasBase-v3 trained on 912M tokens in about 27 hours at ~9,500 tokens per second. Measured numbers are in [DOCUMENTATION/hardware.md](DOCUMENTATION/hardware.md).
+
+## Release v1.0
+
+| Model | What it is | Headline result |
+|---|---|---|
+| AtlasBase-v3 | 40M base model, 912M training tokens | val loss 3.938, 1.243 bits/char (v2: 1.542) |
+| AtlasLLM-Instruct-v3 | v3 fine-tuned on Dolly-15k | follows the instruction format; content unreliable |
+| Reasoning-think | v3 fine-tuned to add numbers with a written trace | 100% on 2-6 digit sums, 0% on 7-8 |
+| Reasoning-direct + GRPO | answer-only model trained with RL | 3.3% -> 18.7% |
+
+Base and instruct weights: [huggingface.co/igmoiiz/AtlasLLM](https://huggingface.co/igmoiiz/AtlasLLM). What they can and cannot do: [model card](DOCUMENTATION/model_card.md). Every number and its source: [benchmarks](DOCUMENTATION/benchmarks.md).
 
 ## Hardware
 
@@ -45,8 +56,10 @@ data -> tokenizer -> dataset -> model -> training -> evaluation -> inference -> 
 | Safety guardrails | `safety/` | Done, tested, opt-in | [safety.md](DOCUMENTATION/safety.md) |
 | Test harness | `harness/` | Done, tested, measured | [harness.md](DOCUMENTATION/harness.md) |
 | Monitoring | `monitoring/` | Done, tested, measured | [hardware.md](DOCUMENTATION/hardware.md) |
+| Instruction tuning | `data_pipeline/sft.py` | Done, measured | [training.md](DOCUMENTATION/training.md#instruction-tuning-sft) |
+| Reasoning (SFT + GRPO) | `data_pipeline/reasoning.py`, `training/train_grpo.py` | Done, measured | [training.md](DOCUMENTATION/training.md#reasoning-milestone-12) |
 
-The `tests/` suite (237 tests) covers the subsystems marked Done. All four
+The `tests/` suite (301 tests) covers the subsystems marked Done. All four
 previously stubbed packages (`evaluation/`, `safety/`, `harness/`,
 `monitoring/`) now have working implementations.
 
@@ -134,7 +147,7 @@ See [inference.md](DOCUMENTATION/inference.md).
 ### 4. Run the tests and linter
 
 ```bash
-python -m pytest                # 237 tests
+python -m pytest                # 301 tests
 python -m ruff check .
 ```
 
@@ -157,7 +170,7 @@ AtlasLLM/
 ├── monitoring/         # Device/VRAM introspection, step benchmark
 ├── configs/            # YAML experiment configurations
 ├── scripts/            # CLI utilities (chat, benchmark, dataset inspection, training analysis)
-├── tests/              # Unit tests (237)
+├── tests/              # Unit tests (301)
 ├── DOCUMENTATION/      # Project documentation (start at index.md)
 ├── data/               # Data: raw/ (immutable), interim/, processed/
 └── checkpoints/        # Model runs (git-ignored)
@@ -177,6 +190,8 @@ The full documentation set, meant to be read as a chain:
 - [Experiments](DOCUMENTATION/experiments.md) - experiment design and measured comparisons
 - [Safety](DOCUMENTATION/safety.md) - policy-driven guardrails
 - [Harness](DOCUMENTATION/harness.md) - the probe suites and regression gate
+- [Model card](DOCUMENTATION/model_card.md) - the released models, intended use and known limitations
+- [Benchmarks](DOCUMENTATION/benchmarks.md) - every measured number and its source file
 
 ## Relationship
 

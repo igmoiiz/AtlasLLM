@@ -28,9 +28,11 @@ Everything runs on one consumer GPU with 8 GB of memory. See [hardware.md](hardw
 | [training.md](training.md) | Loss, optimizer, scheduler, checkpoints | Active |
 | [inference.md](inference.md) | Generation, sampling, KV cache | Active |
 | [hardware.md](hardware.md) | Memory budget, device strategy, speed | Active |
-| [experiments.md](experiments.md) | Experiment design and measured comparisons | Active, initial results |
+| [experiments.md](experiments.md) | Experiment design and measured comparisons | Active |
 | [safety.md](safety.md) | Policy-driven input/output guardrails | Active |
 | [harness.md](harness.md) | Probe suites, scoring, regression gate | Active |
+| [model_card.md](model_card.md) | The released models, intended use, known limitations | v1.0 |
+| [benchmarks.md](benchmarks.md) | Every measured number and the file it comes from | v1.0 |
 
 ## Project status
 
@@ -55,9 +57,9 @@ data -> tokenizer -> dataset -> model -> training -> evaluation -> inference -> 
 | 11 | Automated harness (probe suites, scoring, gate) | Done, tested, measured |
 | 12 | Monitoring (device/VRAM introspection, step benchmark) | Done, tested, measured |
 | 13 | Reasoning (`<think>` traces, SFT + GRPO on a verifiable task) | Done, measured - see training.md |
-| 14 | Release (v1.0) | Planned |
+| 14 | Release (v1.0) | Done - [model_card.md](model_card.md), [benchmarks.md](benchmarks.md) |
 
-**Quality gates currently passing:** 237 unit tests in `tests/`, `ruff check .` clean, end-to-end training verified with checkpoint save and resume. CI runs the same lint and test suite on Python 3.11 and 3.12 (CPU-only Ubuntu; CUDA-only checks are skipped there).
+**Quality gates currently passing:** 301 unit tests (1 CUDA-only skip) in `tests/`, `ruff check .` clean, end-to-end training verified with checkpoint save and resume. CI runs the same lint and test suite on Python 3.11 and 3.12 (CPU-only Ubuntu; CUDA-only checks are skipped there).
 
 For the measured numbers behind the "Done" claims, see [hardware.md](hardware.md) and [training.md](training.md).
 
@@ -70,7 +72,8 @@ Tokenizer (BPE, 16k vocab)
    ↓
 Token IDs [B, T]
    ↓
-Token Embedding [B, T, D] + Position Embedding [B, T, D]
+Token Embedding [B, T, D]  (v3: RoPE rotates Q and K inside attention;
+   ↓                         v1/v2 added a learned position embedding here)
    ↓
 Transformer Block × n_layers (6 in the small config, 10 in AtlasBase)
    ├── LayerNorm + Multi-Head Causal Self-Attention + Residual
@@ -100,7 +103,7 @@ AtlasLLM/
 ├── monitoring/         # Device/VRAM introspection, step benchmark
 ├── configs/            # YAML experiment configurations
 ├── scripts/            # CLI utilities
-├── tests/              # Unit tests (237)
+├── tests/              # Unit tests (301)
 ├── DOCUMENTATION/      # This directory
 └── checkpoints/        # Model runs (git-ignored)
 ```

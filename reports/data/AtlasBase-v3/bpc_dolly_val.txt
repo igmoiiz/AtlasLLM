@@ -1,0 +1,4 @@
+599 of 715 examples fit every model's context
+v2                   bpc=1.5423  (142,733 chars)
+v3                   bpc=1.2431  (142,733 chars)
+instruct_v3          bpc=1.2164  (142,733 chars)

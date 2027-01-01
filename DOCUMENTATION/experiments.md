@@ -34,7 +34,7 @@ configs/
     └── activation.yaml     # Varying activation function
 ```
 
-## Architecture A/B ladder (configured, not yet run)
+## Architecture A/B ladder (design)
 
 Five configs in `configs/experiments/` test the four architecture switches
 (see [architecture.md](architecture.md#architecture-switches-ab-experiments)).
@@ -68,7 +68,8 @@ python -m training.train --config configs/experiments/ab0_baseline.yaml --resume
 `metrics.jsonl`. A step is kept if it lowers val loss at 20k beyond run-to-run
 noise; if a step loses, later steps are re-based on the best earlier config.
 At 41M tokens these runs rank changes, they do not predict final quality.
-Record every result here, including losses.
+Record every result here, including losses. Results:
+[Architecture A/B ladder (2026-12-27/28)](#architecture-ab-ladder-2026-12-2728).
 
 ## Experiment Categories
 

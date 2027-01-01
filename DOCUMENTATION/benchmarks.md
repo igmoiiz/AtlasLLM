@@ -1,9 +1,9 @@
 # Benchmark Report - AtlasLLM v1.0
 
 Every headline number for the v1.0 models in one place, each with the file
-that holds it and the command that produced it. Nothing here is typed in by
-hand from memory: if a number is not in a file under `reports/data/` or a
-run's `metrics.jsonl`, it is not in this table.
+that holds it and the command that produced it. Numbers come from files under
+`reports/data/`, a run's `metrics.jsonl`, or the measured tables in
+[experiments.md](experiments.md); each section names its source.
 
 ## For a beginner
 
@@ -16,7 +16,7 @@ n-grams in generated text (lower is better).
 
 | Model | Params | Train tokens | Best val loss | Val ppl (harness) | Test ppl (harness) |
 |---|---|---|---|---|---|
-| AtlasBase-v1 | 13M | 186M | 5.4174 | 225 | - |
+| AtlasBase-v1 | 13M | 186M | 5.4174 | 225 (exp of val loss; no harness run) | - |
 | AtlasBase-v2 | 48M | 186M | 4.8282 | 125.0 | 126.5 |
 | AtlasBase-v3 | 40M | 912M | 3.9375 | 53.8 | 55.6 |
 
@@ -91,16 +91,17 @@ No answer was cut off by the token limit in any run.
 |---|---|---|---|
 | AtlasBase-v1 (13M) | 8 x 256 | ~26,000 tok/s | ~217 MB |
 | AtlasBase-v2 (48M) | 8 x 256 | 9,091 tok/s | 2,143 MiB |
-| AtlasBase-v3 shape (40M) | 8 x 512 | 9,623 tok/s | 4.8 GB reserved |
-| Web chat generation (40M, KV cache) | 1 | ~45 tok/s | - |
+| AtlasBase-v3 (40M) | 8 x 512 | 9,369 tok/s (median of 136 logs) | 4,800 MB reserved |
 
-Sources: `reports/data/hardware/bench_atlasbase_v2.json`, the context probe in
-[experiments.md](experiments.md), and the web chat's own per-response stats.
+Sources: `reports/data/hardware/bench_atlasbase_v2.json` (v2), the v1 row in
+[training.md](training.md), and the v3 run's `metrics.jsonl`
+(`tokens_per_sec`, `gpu_reserved_mb`).
 Memory budget and the Windows VRAM caveat: [hardware.md](hardware.md).
 
 ## Quality gates
 
-`python -m pytest`: 301 passed, 1 skipped (CUDA-only check on CPU).
+`python -m pytest`: 301 passed, 1 skipped (`test_monitoring.py`, needs CUDA;
+run on CPU).
 `python -m ruff check .`: clean.
 
 ## Related documentation

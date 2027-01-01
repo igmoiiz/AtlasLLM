@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "atlas-llm"
-version = "0.1.0"
+version = "1.0.0"
 description = "A small dense decoder-only Transformer language model built from scratch for learning."
 readme = "README.md"
 license = "LicenseRef-Proprietary"

@@ -8,7 +8,7 @@ A small dense decoder-only Transformer language model, built from scratch on one
 
 A language model is a program that reads text and predicts the next word. Give it "The cat sat on the", and it predicts "mat". Train it on enough text and it learns grammar, facts, and style. This project builds one such program from the basic building blocks, so that every layer is visible and explainable. It is a teaching project and a baseline for larger work (see [AtlasMoE](#relationship)).
 
-The 13M small model reads about 26,000 tokens per second during training and uses roughly 0.2 GB of the 8 GB on the GPU. The 48M pretraining model reads about 9,000 tokens per second and peaks at about 2.1 GB, still leaving most of the hardware free. The released 40M AtlasBase-v3 trained on 912M tokens in about 27 hours at ~9,500 tokens per second. Measured numbers are in [DOCUMENTATION/hardware.md](DOCUMENTATION/hardware.md).
+The 13M small model reads about 26,000 tokens per second during training and uses roughly 0.2 GB of the 8 GB on the GPU. The 48M pretraining model reads about 9,000 tokens per second and peaks at about 2.1 GB, still leaving most of the hardware free. The released 40M AtlasBase-v3 trained on 912M tokens in about 27 hours at ~9,400 tokens per second. Measured numbers are in [DOCUMENTATION/hardware.md](DOCUMENTATION/hardware.md).
 
 ## Release v1.0
 

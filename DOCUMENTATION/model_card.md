@@ -60,7 +60,7 @@ Each source keeps its own license; see its dataset card.
 
 | Model | Steps | Batch | Optimizer / LR | Time |
 |---|---|---|---|---|
-| AtlasBase-v3 | 222,608 (~1 epoch); best val at 220,000 | 8 x 512 | AdamW, 6e-4, WSD (warmup 2k, decay last 10%) | ~27 h, fp32, ~9.5k tok/s |
+| AtlasBase-v3 | 222,608 (~1 epoch); best val at 220,000 | 8 x 512 | AdamW, 6e-4, WSD (warmup 2k, decay last 10%) | ~27 h, fp32, 9,369 tok/s median |
 | Instruct-v3 | 4,986 (3 epochs), response-only loss | 8 | AdamW, 1e-4, cosine | ~1 h |
 | Reasoning SFT (each) | 7,350 (1 epoch) | 8 | AdamW, 1e-4, cosine | ~1 h |
 | GRPO | 4,200 (8 problems x 16 samples per step) | - | AdamW, 5e-6, KL beta 0.04 | ~2 h |
@@ -78,7 +78,9 @@ in [training.md](training.md).
 | Harness factual probes passed | 3/23 | 2/23 | - |
 | Harness mean repetition (lower is better) | 0.140 | 0.098 | - |
 
-Val losses are not comparable across tokenizers; bits per character is.
+Val losses are not comparable across tokenizers; bits per character is. The
+harness probes are raw completions, so they are not run on the instruct
+model, which expects the instruction template.
 
 Reasoning, greedy exact match on 300 held-out problems:
 
@@ -131,6 +133,14 @@ substitute for one.
 
 ```bash
 python -m scripts.web_chat --checkpoint checkpoints/sft_dolly/run_20261231-210557/last.pt --instruct --device cuda
+```
+
+The reasoning model needs greedy decoding and the repeat ban off (its trace
+repeats phrases such as `+ 0 =`), and digits separated by spaces:
+
+```bash
+python -m scripts.web_chat --checkpoint checkpoints/reasoning_think/run_20261231-231146/best.pt --instruct --device cuda --temperature 0 --no-repeat-ngram-size 0
+# prompt: What is 4 8 2 1 3 + 9 5 7 0 4?   ->   Answer: 1 4 3 9 1 7
 ```
 
 The web chat, the terminal chat and the Python API are described in

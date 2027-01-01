@@ -354,8 +354,11 @@ fall on different sides of the train/val split.
 |-----|--------|--------|-----------|-----------|---------------|
 | AtlasBase-v1 | 13M | 186M | ~26,000 tok/s | ~217 MB | 5.4174 |
 | AtlasBase-v2 | 48M | 186M | 9,091 tok/s | 2,143 MiB | 4.8282 |
+| AtlasBase-v3 | 40M | 912M | 9,369 tok/s | 4,800 MB reserved | 3.9375 |
 
-Both runs trained 95k steps on the same 186M-token corpus with the same 16k
+v3 is batch 8 x context 512 on the v3 corpus and tokenizer; its throughput and
+memory are the median and peak from the run's `metrics.jsonl`. The v1 and v2
+runs trained 95k steps on the same 186M-token corpus with the same 16k
 tokenizer, so the difference is model capacity. The v2 throughput comes from a
 real training step at batch 8 x context 256 (225 ms/step,
 `reports/data/hardware/bench_atlasbase_v2.json`); the batch-size sweep and the

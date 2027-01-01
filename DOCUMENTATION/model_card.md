@@ -23,10 +23,13 @@ built and trained, not to answer questions.
 | Reasoning-direct + GRPO | `checkpoints/reasoning_grpo/run_20270101-011452/last.pt` | Reasoning-direct | Reinforcement learning on the answer reward |
 | AtlasBase-v2 | `checkpoints/atlasbase_v2/run_20260915-201403/best.pt` | random init | Previous release, kept for comparison |
 
-Checkpoints are git-ignored. AtlasBase-v3, AtlasLLM-Instruct-v3 and
-AtlasBase-v2 are published at
-[huggingface.co/igmoiiz/AtlasLLM](https://huggingface.co/igmoiiz/AtlasLLM);
-the reasoning models are local only.
+Checkpoints are git-ignored. All six models above are published, weights
+only, at [huggingface.co/igmoiiz/AtlasLLM](https://huggingface.co/igmoiiz/AtlasLLM)
+(`atlasbase_v3.pt`, `atlasllm_instruct_v3.pt`, `atlasllm_reasoning_think.pt`,
+`atlasllm_reasoning_direct.pt`, `atlasllm_reasoning_grpo.pt`,
+`v2/atlasbase_v2.pt`, with `tokenizer/` and `v2/tokenizer/`). Each run's
+config, metrics and reproducibility record is in `reports/runs/`. Download a
+file and pass its path wherever these docs name a local checkpoint.
 
 ## Architecture (v3)
 

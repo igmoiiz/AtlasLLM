@@ -1,0 +1,2 @@
+{"step": 66100, "train_loss": 4.648211479187012, "lr": 0.0006, "grad_norm": 1.3488569259643555, "tokens_per_sec": 9431.6, "gpu_memory_mb": 625.9, "gpu_reserved_mb": 4800.0}
+{"step": 66200, "train_loss": 4.4557061195373535, "lr": 0.0006, "grad_norm": 1.314359188079834, "tokens_per_sec": 9547.2, "gpu_memory_mb": 625.9, "gpu_reserved_mb": 4800.0}

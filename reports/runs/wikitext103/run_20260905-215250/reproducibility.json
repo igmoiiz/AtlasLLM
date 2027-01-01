@@ -1,0 +1,41 @@
+{
+  "seed": 42,
+  "model": {
+    "vocab_size": 16000,
+    "context_length": 256,
+    "d_model": 256,
+    "n_layers": 6,
+    "n_heads": 8,
+    "d_ff": 1024,
+    "dropout": 0.1,
+    "bias": false
+  },
+  "training": {
+    "batch_size": 8,
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "max_steps": 100000,
+    "warmup_steps": 1000,
+    "grad_clip": 1.0,
+    "seed": 42
+  },
+  "data": {
+    "train_path": "data/processed/wikitext103/train.bin",
+    "val_path": "data/processed/wikitext103/val.bin",
+    "test_path": "data/processed/wikitext103/test.bin",
+    "tokenizer_path": "tokenizer/model/wikitext103",
+    "train_text": "data/raw/wikitext-103-raw/train.txt",
+    "val_text": "data/raw/wikitext-103-raw/valid.txt",
+    "test_text": "data/raw/wikitext-103-raw/test.txt"
+  },
+  "tokenizer_path": "tokenizer/model/wikitext103",
+  "torch": "2.12.0+cu126",
+  "cuda": "12.6",
+  "python": "3.14.3",
+  "device": "cuda",
+  "hardware": "NVIDIA GeForce GTX 1070",
+  "dataset_windows": {
+    "train": 421667,
+    "val": 877
+  }
+}

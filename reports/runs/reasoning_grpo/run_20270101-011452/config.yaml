@@ -1,0 +1,39 @@
+reasoning:
+  seed: 1234
+  count: 60000
+  min_digits: 2
+  max_digits: 6
+  test_seed: 99
+  test_count: 1000
+model:
+  vocab_size: 16000
+  context_length: 512
+  d_model: 512
+  n_layers: 10
+  n_heads: 8
+  d_ff: 2048
+  dropout: 0.1
+  bias: false
+  init: scaled
+  tie_embeddings: true
+  positional: rope
+training:
+  init_from: checkpoints/reasoning_direct/run_20270101-001051/best.pt
+  group_size: 16
+  prompts_per_step: 8
+  max_new_tokens: 24
+  temperature: 1.0
+  learning_rate: 5.0e-06
+  weight_decay: 0.0
+  weight_decay_scope: matrices
+  beta: 0.04
+  grad_clip: 1.0
+  max_steps: 4200
+  seed: 42
+data:
+  tokenizer_path: tokenizer/model/atlasbase_v3
+checkpoint:
+  dir: checkpoints/reasoning_grpo
+  save_every: 100
+logging:
+  log_every: 10

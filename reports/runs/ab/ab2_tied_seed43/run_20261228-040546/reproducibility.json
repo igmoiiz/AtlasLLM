@@ -1,0 +1,43 @@
+{
+  "seed": 43,
+  "model": {
+    "vocab_size": 16000,
+    "context_length": 256,
+    "d_model": 512,
+    "n_layers": 10,
+    "n_heads": 8,
+    "d_ff": 2048,
+    "dropout": 0.1,
+    "bias": false,
+    "init": "scaled",
+    "tie_embeddings": true
+  },
+  "training": {
+    "batch_size": 8,
+    "learning_rate": 0.0002,
+    "weight_decay": 0.1,
+    "weight_decay_scope": "matrices",
+    "max_steps": 20000,
+    "warmup_steps": 1000,
+    "schedule": "cosine",
+    "grad_clip": 1.0,
+    "seed": 43
+  },
+  "data": {
+    "train_path": "data/processed/atlasbase/train.bin",
+    "val_path": "data/processed/atlasbase/val.bin",
+    "test_path": "data/processed/atlasbase/test.bin",
+    "tokenizer_path": "tokenizer/model/atlasbase"
+  },
+  "tokenizer_path": "tokenizer/model/atlasbase",
+  "resume_from": null,
+  "torch": "2.12.0+cu126",
+  "cuda": "12.6",
+  "python": "3.14.3",
+  "device": "cuda",
+  "hardware": "NVIDIA GeForce GTX 1070",
+  "dataset_windows": {
+    "train": 726790,
+    "val": 39306
+  }
+}

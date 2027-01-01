@@ -1,0 +1,50 @@
+# A/B ladder step ab0_baseline
+# Baseline: the AtlasBase-v2 architecture unchanged (default init, decay on
+# every parameter, untied embeddings, learned positions, GELU).
+#
+# Protocol (DOCUMENTATION/experiments.md, "Architecture A/B ladder"): every
+# step adds exactly one change to the step before it; everything else
+# (corpus, tokenizer, seed, data order, schedule, 20k steps = 41M tokens) is
+# identical, so val loss at equal steps isolates that change.
+
+model:
+  vocab_size: 16000
+  context_length: 256
+  d_model: 512
+  n_layers: 10
+  n_heads: 8
+  d_ff: 2048
+  dropout: 0.1
+  bias: false
+
+tokenizer:
+  vocab_size: 16000
+
+training:
+  batch_size: 8
+  learning_rate: 2.0e-4
+  weight_decay: 0.1
+  max_steps: 20000
+  warmup_steps: 1000
+  schedule: cosine
+  grad_clip: 1.0
+  seed: 42
+
+data:
+  train_path: "data/processed/atlasbase/train.bin"
+  val_path: "data/processed/atlasbase/val.bin"
+  test_path: "data/processed/atlasbase/test.bin"
+  tokenizer_path: "tokenizer/model/atlasbase"
+
+checkpoint:
+  dir: "checkpoints/ab/ab0_baseline"
+  save_every: 1000
+
+logging:
+  log_every: 100
+  val_every: 1000
+  max_val_batches: 200
+  tensorboard: true
+
+device: "auto"
+dtype: "float32"

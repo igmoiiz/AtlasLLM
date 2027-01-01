@@ -1,0 +1,55 @@
+{"step": 0, "train_loss": 9.785238265991211, "lr": 2e-06, "grad_norm": 4.128167629241943, "tokens_per_sec": 4809.5, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4326.0}
+{"step": 0, "val_loss": 9.79612452507019}
+{"step": 100, "train_loss": 11.645156860351562, "lr": 0.000202, "grad_norm": 56.69019317626953, "tokens_per_sec": 5264.5, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 200, "train_loss": 8.522224426269531, "lr": 0.000402, "grad_norm": 0.6727611422538757, "tokens_per_sec": 9592.7, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 300, "train_loss": 7.999011039733887, "lr": 0.000602, "grad_norm": 0.7877693176269531, "tokens_per_sec": 9573.5, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 400, "train_loss": 7.745870113372803, "lr": 0.0008020000000000001, "grad_norm": 0.6167875528335571, "tokens_per_sec": 9559.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 500, "train_loss": 7.556563854217529, "lr": 0.0009999998781530372, "grad_norm": 0.6294765472412109, "tokens_per_sec": 9556.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 600, "train_loss": 7.402427673339844, "lr": 0.0009987575539789119, "grad_norm": 0.6720833778381348, "tokens_per_sec": 9559.7, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 700, "train_loss": 7.2703938484191895, "lr": 0.0009950853331367356, "grad_norm": 0.7108995318412781, "tokens_per_sec": 9555.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 800, "train_loss": 7.226040840148926, "lr": 0.0009890011063173206, "grad_norm": 0.6590219736099243, "tokens_per_sec": 9554.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 900, "train_loss": 7.062606334686279, "lr": 0.0009805345152621469, "grad_norm": 0.5975208878517151, "tokens_per_sec": 9553.6, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1000, "train_loss": 6.912370681762695, "lr": 0.0009697268083517768, "grad_norm": 0.5466090440750122, "tokens_per_sec": 9556.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1000, "val_loss": 6.927835946083069}
+{"step": 1100, "train_loss": 6.734752655029297, "lr": 0.0009566306396478903, "grad_norm": 0.6373380422592163, "tokens_per_sec": 5302.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1200, "train_loss": 6.830913543701172, "lr": 0.0009413098123679909, "grad_norm": 0.5812733173370361, "tokens_per_sec": 9540.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1300, "train_loss": 6.708696365356445, "lr": 0.0009238389680425416, "grad_norm": 0.5807737112045288, "tokens_per_sec": 9541.7, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1400, "train_loss": 6.5757622718811035, "lr": 0.0009043032228689333, "grad_norm": 0.5712406039237976, "tokens_per_sec": 9545.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1500, "train_loss": 6.662599086761475, "lr": 0.0008827977530339253, "grad_norm": 0.644286036491394, "tokens_per_sec": 9542.9, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1600, "train_loss": 6.517923831939697, "lr": 0.0008594273310248317, "grad_norm": 0.5848912000656128, "tokens_per_sec": 9535.6, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1700, "train_loss": 6.550886631011963, "lr": 0.0008343058151884941, "grad_norm": 0.6750761270523071, "tokens_per_sec": 9538.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1800, "train_loss": 6.525520324707031, "lr": 0.0008075555950248613, "grad_norm": 0.6747168898582458, "tokens_per_sec": 9545.5, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 1900, "train_loss": 6.489810943603516, "lr": 0.0007793069949176473, "grad_norm": 0.6089579463005066, "tokens_per_sec": 9553.1, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2000, "train_loss": 6.508941173553467, "lr": 0.0007496976392070358, "grad_norm": 0.6661013960838318, "tokens_per_sec": 9557.1, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2000, "val_loss": 6.342973761558532}
+{"step": 2100, "train_loss": 6.369741439819336, "lr": 0.0007188717816977263, "grad_norm": 0.723594069480896, "tokens_per_sec": 5309.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2200, "train_loss": 6.258248329162598, "lr": 0.0006869796028689002, "grad_norm": 0.6577038168907166, "tokens_per_sec": 9539.3, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2300, "train_loss": 6.126971244812012, "lr": 0.0006541764782100208, "grad_norm": 0.6981143951416016, "tokens_per_sec": 9550.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2400, "train_loss": 6.144737720489502, "lr": 0.0006206222212470675, "grad_norm": 0.770450234413147, "tokens_per_sec": 9553.1, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2500, "train_loss": 6.233497619628906, "lr": 0.0005864803049471019, "grad_norm": 0.7560479640960693, "tokens_per_sec": 9542.3, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2600, "train_loss": 6.177165985107422, "lr": 0.0005519170652944036, "grad_norm": 0.7037083506584167, "tokens_per_sec": 9563.3, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2700, "train_loss": 6.04944372177124, "lr": 0.0005171008909182765, "grad_norm": 0.7071336507797241, "tokens_per_sec": 9554.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2800, "train_loss": 6.055830955505371, "lr": 0.0004822014027205708, "grad_norm": 0.7604917883872986, "tokens_per_sec": 9564.7, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 2900, "train_loss": 5.876407146453857, "lr": 0.0004473886274997018, "grad_norm": 0.7352024912834167, "tokens_per_sec": 9566.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3000, "train_loss": 6.02142858505249, "lr": 0.0004128321695971775, "grad_norm": 0.6882058382034302, "tokens_per_sec": 9569.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3000, "val_loss": 5.950863168239594}
+{"step": 3100, "train_loss": 5.944007396697998, "lr": 0.0003787003846022964, "grad_norm": 0.7845855355262756, "tokens_per_sec": 5263.9, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3200, "train_loss": 5.993071556091309, "lr": 0.00034515955914063797, "grad_norm": 0.7486268281936646, "tokens_per_sec": 9525.5, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3300, "train_loss": 5.9613542556762695, "lr": 0.0003123731007423396, "grad_norm": 0.7538098096847534, "tokens_per_sec": 9556.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3400, "train_loss": 5.8718767166137695, "lr": 0.0002805007417370347, "grad_norm": 0.7587869763374329, "tokens_per_sec": 9551.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3500, "train_loss": 5.848745822906494, "lr": 0.0002496977610539988, "grad_norm": 0.8195331692695618, "tokens_per_sec": 9555.6, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3600, "train_loss": 5.847233772277832, "lr": 0.00022011422771881458, "grad_norm": 0.7674246430397034, "tokens_per_sec": 9554.6, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3700, "train_loss": 5.803647041320801, "lr": 0.0001918942697321648, "grad_norm": 0.7986230254173279, "tokens_per_sec": 9551.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3800, "train_loss": 5.805826187133789, "lr": 0.00016517537189270044, "grad_norm": 0.8521156907081604, "tokens_per_sec": 9553.1, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 3900, "train_loss": 5.6499176025390625, "lr": 0.0001400877059849207, "grad_norm": 0.8611446022987366, "tokens_per_sec": 9554.6, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4000, "train_loss": 5.750100135803223, "lr": 0.00011675349659532514, "grad_norm": 0.7939020395278931, "tokens_per_sec": 9557.5, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4000, "val_loss": 5.654831900596618}
+{"step": 4100, "train_loss": 5.813088893890381, "lr": 9.52864256465134e-05, "grad_norm": 0.8179400563240051, "tokens_per_sec": 5278.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4200, "train_loss": 5.849474906921387, "lr": 7.579107855028561e-05, "grad_norm": 0.7877753376960754, "tokens_per_sec": 9559.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4300, "train_loss": 5.543577671051025, "lr": 5.8362434678029154e-05, "grad_norm": 0.8412187099456787, "tokens_per_sec": 9556.0, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4400, "train_loss": 5.647622108459473, "lr": 4.3085404630768485e-05, "grad_norm": 0.8132876753807068, "tokens_per_sec": 9555.8, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4500, "train_loss": 5.833885192871094, "lr": 3.0034416563252287e-05, "grad_norm": 0.8728216886520386, "tokens_per_sec": 9553.1, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4600, "train_loss": 5.5882086753845215, "lr": 1.9273053577464615e-05, "grad_norm": 0.8793625831604004, "tokens_per_sec": 9554.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4700, "train_loss": 5.624682426452637, "lr": 1.0853743952143836e-05, "grad_norm": 0.9308445453643799, "tokens_per_sec": 9552.2, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4800, "train_loss": 5.692194938659668, "lr": 4.8175057174785765e-06, "grad_norm": 0.8299942016601562, "tokens_per_sec": 9549.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}
+{"step": 4900, "train_loss": 5.76978874206543, "lr": 1.193746819387387e-06, "grad_norm": 0.8440608978271484, "tokens_per_sec": 9552.4, "gpu_memory_mb": 625.1, "gpu_reserved_mb": 4576.0}

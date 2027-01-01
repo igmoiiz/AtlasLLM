@@ -1,0 +1,38 @@
+{
+  "seed": 42,
+  "model": {
+    "vocab_size": 16000,
+    "context_length": 256,
+    "d_model": 128,
+    "n_layers": 4,
+    "n_heads": 4,
+    "d_ff": 512,
+    "dropout": 0.0,
+    "bias": false
+  },
+  "training": {
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0,
+    "max_steps": 5000,
+    "warmup_steps": 100,
+    "grad_clip": 1.0,
+    "seed": 42
+  },
+  "data": {
+    "train_path": "data/processed/tinystories-slice/train.bin",
+    "val_path": "data/processed/tinystories-slice/val.bin",
+    "test_path": "data/processed/tinystories-slice/test.bin",
+    "tokenizer_path": "tokenizer/model/tinystories"
+  },
+  "tokenizer_path": "tokenizer/model/tinystories",
+  "torch": "2.12.0+cu126",
+  "cuda": "12.6",
+  "python": "3.14.3",
+  "device": "cuda",
+  "hardware": "NVIDIA GeForce GTX 1070",
+  "dataset_windows": {
+    "train": 1171,
+    "val": 234
+  }
+}

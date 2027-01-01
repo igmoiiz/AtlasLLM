@@ -1,0 +1,26 @@
+{
+  "checkpoint": "checkpoints\\tinystories\\run_20260912-192907\\last.pt",
+  "val_loss": 5.9392600655555725,
+  "val_perplexity": 379.6539065792407,
+  "test_loss": 5.953769633769989,
+  "test_perplexity": 385.20267863079965,
+  "memorization": {
+    "train_loss": 5.9393017387390135,
+    "heldout_loss": 5.9392600655555725,
+    "gap": -4.1673183440948947e-05
+  },
+  "generation": [
+    {
+      "prompt": "Once upon a time,",
+      "text": "Once upon a time, asked the man went back to the river, he heard a sound of it started to climb and couldn't help them.\n\nThe rabbit was not working and soon it was important to go.Once upon a time there was a tiny bear. He was three years old. He was wearing a hat and a bear a tiny dog who saw it, but he was done, he would get of something special! He was so happy that he wanted to be sleepy.\n\nBut then one day she would go to the beach. Suddenly, he went first. They began to make the family was determined to go, it was the garden when he got there, him together, and the big little baby had ever seen.\n\nThe end.Once upon a time there was a young boy named Tom. Tom loved playing with his favorite spot outside and wanted to climb the tree, it wanted to explore the garden with a big, bright red box, but when he spotted a pretty jewels and other vegetables, ",
+      "finished_reason": "max_len",
+      "tokens": 123
+    },
+    {
+      "prompt": "The little boy",
+      "text": "The little boy. He began to walk around and see the whole day.Once upon a time there was a little dog named Ducky. Every day, he was walking through the house had a little sister wanted to explore and play with his toys. One day, he found a piece of cheese the butterfly fluttering around the water and he saw that the bird began to jump into the air and wanted to see it, so she started singing and the ground - but there was nothing was in it, looking out with her friends, and the rabbit was surprised when she got on the top. The end.Once upon a time, there was a beautiful rainbow. He lived with his mom and her little brother had made the beautiful flower was a funny voices with big rocks and started to dance around the garden, he could doing and spinning, when he found a magical boy started to jump from behind the couch. He hopped around. He hopped onto the dark meadow",
+      "finished_reason": "max_len",
+      "tokens": 122
+    }
+  ]
+}

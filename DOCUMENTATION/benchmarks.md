@@ -3,7 +3,10 @@
 Every headline number for the v1.0 models in one place, each with the file
 that holds it and the command that produced it. Numbers come from files under
 `reports/data/`, a run's `metrics.jsonl`, or the measured tables in
-[experiments.md](experiments.md); each section names its source.
+[experiments.md](experiments.md); each section names its source. Every run's
+`config.yaml`, `metrics.jsonl` and `reproducibility.json` is archived under
+`reports/runs/<path under checkpoints>/`; the weights themselves are on
+[Hugging Face](https://huggingface.co/igmoiiz/AtlasLLM).
 
 ## For a beginner
 
